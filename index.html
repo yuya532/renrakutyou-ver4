@@ -1,0 +1,2807 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Digital Contact Book Pro v27 (with Ranking Mode)</title>
+    
+    <!-- Google Fonts: Chakra Petch (For Clock/Meter), Inter (UI), Noto Sans JP (Japanese) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;700;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        /* =========================================
+           1. Design Tokens & Reset
+           ========================================= */
+        :root {
+            /* --- Standard Mode (Vivid / High Contrast) --- */
+            --bg-body: #0f172a;       /* Slate 900 */
+            --bg-gradient-start: #1e293b;
+            --bg-gradient-end: #020617;
+            --bg-header: rgba(15, 17, 42, 0.85);
+            --bg-surface: rgba(30, 41, 59, 0.7);
+            --bg-surface-hover: rgba(51, 65, 85, 0.8);
+            --bg-input: rgba(2, 6, 23, 0.6);
+            
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #64748b;
+            
+            --accent-primary: #38bdf8; /* Sky 400 */
+            --accent-dim: #0ea5e9;     /* Sky 500 */
+            --accent-glow: rgba(56, 189, 248, 0.5);
+            
+            --ticker-white: #ffffff;
+            --ticker-yellow: #fde047;
+            --ticker-blue: #38bdf8;
+            --ticker-red: #ff5252;
+            
+            --line: rgba(148, 163, 184, 0.2);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            
+            /* Fonts */
+            --font-main: "Inter", system-ui, -apple-system, sans-serif;
+            --font-jp: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+            --font-clock: "Chakra Petch", sans-serif;
+            
+            /* Radii & Shadows */
+            --radius-sm: 6px;
+            --radius-md: 12px;
+            --radius-lg: 20px;
+            
+            /* Configurable Scales (Default) */
+            --scale-sched: 1.0;
+            --scale-hw: 1.0;
+            --scale-memo: 1.0;
+
+            /* Responsive Base Font Size */
+            font-size: clamp(14px, 1.2vw, 18px);
+        }
+
+        /* --- Gentle Mode (E-Blackboard Optimized) --- */
+        body.mode-gentle {
+            --bg-body: #2f3634;        
+            --bg-gradient-start: #2f3634;
+            --bg-gradient-end: #252b29;
+            --bg-header: #252b29;
+            --bg-surface: rgba(60, 65, 63, 0.6);
+            --bg-surface-hover: rgba(80, 85, 83, 0.8);
+            --bg-input: rgba(0, 0, 0, 0.2);
+            
+            --text-primary: #e6e6d8; 
+            --text-secondary: #b0b0a8;
+            --text-muted: #787870;
+            
+            --accent-primary: #a5d6a7;
+            --accent-dim: #81c784;
+            --accent-glow: rgba(165, 214, 167, 0.0);
+            
+            --ticker-white: #e6e6d8;
+            --ticker-yellow: #fff59d;
+            --ticker-blue: #90caf9;
+            --ticker-red: #ef9a9a;
+            
+            --line: rgba(255, 255, 255, 0.15);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-body);
+            background-image: radial-gradient(circle at 50% 0%, var(--bg-gradient-start) 0%, var(--bg-gradient-end) 100%);
+            color: var(--text-primary);
+            height: 100vh; width: 100vw; overflow: hidden;
+            display: flex; flex-direction: column;
+            line-height: 1.5;
+            user-select: none;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        @media (max-width: 768px) {
+            body { height: auto; min-height: 100vh; overflow-y: auto; }
+        }
+
+        .jp-text { font-family: var(--font-jp); }
+        button, input, select, textarea { font-family: inherit; }
+        button { cursor: pointer; user-select: none; }
+        
+        svg {
+            display: block; width: 1.25rem; height: 1.25rem;
+            fill: none; stroke: currentColor; stroke-width: 2;
+            stroke-linecap: round; stroke-linejoin: round;
+        }
+
+        /* =========================================
+           2. Header Area
+           ========================================= */
+        header {
+            display: grid; 
+            grid-template-columns: minmax(240px, auto) 1fr auto;
+            align-items: center;
+            height: 100px;
+            border-bottom: 1px solid var(--line);
+            background-color: var(--bg-header);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            flex-shrink: 0; z-index: 100;
+            transition: background-color 0.5s ease;
+            padding: 0 1.5rem;
+            gap: 1.5rem;
+        }
+
+        /* --- CLOCK --- */
+        .clock-area {
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px; padding: 0.2rem 1.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            backdrop-filter: blur(4px);
+            transition: all 0.5s ease;
+        }
+        body.mode-gentle .clock-area {
+            background: rgba(0, 0, 0, 0.2); border-color: rgba(255, 255, 255, 0.05); box-shadow: none;
+        }
+
+        #clock {
+            font-family: var(--font-clock); font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            font-size: clamp(2.5rem, 5vw, 4rem);
+            line-height: 1; color: var(--text-primary);
+            white-space: nowrap; letter-spacing: 0.02em;
+            text-shadow: 0 0 20px var(--accent-glow), 0 2px 5px rgba(0,0,0,0.5);
+            transition: text-shadow 0.5s ease, color 0.5s ease;
+        }
+        body.mode-gentle #clock { text-shadow: none; color: var(--text-primary); font-weight: 600; }
+
+        /* Ticker */
+        .ticker-container {
+            position: relative; height: 60px; 
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 30px; margin: 0 1rem; overflow: hidden;
+            border: 1px solid var(--line);
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.5);
+            display: flex; align-items: center;
+        }
+        body.mode-gentle .ticker-container { background: rgba(0,0,0,0.2); box-shadow: none; }
+
+        .ticker-text {
+            display: inline-block; padding-left: 100%; color: var(--ticker-white);
+            font-family: var(--font-jp); font-size: 2.5rem; font-weight: 700;
+            white-space: nowrap; will-change: transform;
+            text-shadow: 0 0 10px rgba(0,0,0,0.5); line-height: 60px;
+        }
+        body.mode-gentle .ticker-text { text-shadow: none; }
+        
+        .scrolling { animation: marquee linear infinite; }
+        @keyframes marquee { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } }
+
+        /* Controls */
+        .header-controls { display: flex; align-items: center; justify-content: flex-end; gap: 1rem; }
+        
+        .layout-switcher {
+            display: flex; background: rgba(255,255,255,0.05); 
+            border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 4px;
+        }
+        .layout-btn {
+            background: transparent; border: none; color: var(--text-muted);
+            width: 2.5rem; height: 2.5rem; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s ease;
+        }
+        .layout-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.1); }
+        .layout-btn.active { 
+            background: var(--bg-surface-hover); color: var(--accent-primary); 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            border: 1px solid rgba(125, 211, 252, 0.2);
+        }
+        body.mode-gentle .layout-btn.active { border-color: transparent; box-shadow: none; background: rgba(255,255,255,0.1); }
+
+        .icon-btn {
+            background: transparent; border: 1px solid var(--line); color: var(--text-secondary);
+            width: 2.75rem; height: 2.75rem; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.3s ease; flex-shrink: 0;
+        }
+        .icon-btn:hover { border-color: var(--accent-primary); color: var(--accent-primary); background: rgba(56,189,248,0.1); }
+        #settings-btn:hover { transform: rotate(90deg); }
+        #gentle-btn.active-mode { background: var(--accent-primary); color: #1a1a1a; border-color: var(--accent-primary); }
+
+        @media (max-width: 860px) {
+            header { padding: 0.8rem 1rem; gap: 0.5rem; height: auto; flex-wrap: wrap; justify-content: space-between; }
+            .clock-area { order: 1; flex-grow: 1; padding: 0.5rem 1rem; }
+            .header-controls { order: 2; width: auto; }
+            .ticker-container { order: 3; width: 100%; margin: 0.5rem 0 0 0; height: 50px; }
+            .ticker-text { font-size: 2rem; line-height: 50px; }
+        }
+
+        /* =========================================
+           3. Main Content
+           ========================================= */
+        main {
+            flex-grow: 1; display: grid; grid-template-columns: 1fr 1fr;
+            gap: 1px; background-color: var(--line);
+            height: calc(100vh - 100px); overflow: hidden;
+        }
+        @media (max-width: 768px) {
+            main {
+                display: flex; flex-direction: column; height: auto;
+                min-height: calc(100vh - 140px); overflow: visible;
+                gap: 1rem; background-color: transparent; padding-bottom: 2rem;
+            }
+        }
+
+        .panel {
+            background-color: var(--bg-body); 
+            background-image: linear-gradient(to bottom, rgba(30,41,59,0.2), rgba(2,6,23,0.4));
+            display: flex; flex-direction: column;
+            height: 100%; min-width: 0; position: relative;
+            transition: background 0.5s ease;
+            overflow: hidden; /* コンテンツ膨張によるレイアウト崩壊を防ぐ */
+        }
+        body.mode-gentle .panel { background-image: none; }
+        
+        .view-content { 
+            display: none; height: 100%; flex-direction: column; 
+            overflow: hidden; /* 内部でスクロールを完結させる */
+        }
+        .view-content.active { display: flex; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .panel-header {
+            margin-bottom: 0.8rem; border-bottom: 1px solid var(--line);
+            padding-bottom: 0.5rem; flex-shrink: 0; display: flex;
+            justify-content: space-between; align-items: flex-end;
+        }
+        .label-en {
+            font-size: 0.75rem; color: var(--accent-primary); font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.15em; display: block; margin-bottom: 2px;
+        }
+        .date-display {
+            font-family: var(--font-jp); font-size: 1.8rem; font-weight: 800;
+            letter-spacing: -0.02em; line-height: 1; color: var(--text-primary);
+        }
+
+        .content-grid {
+            display: grid; grid-template-columns: 240px 1fr; gap: 1.5rem;
+            flex-grow: 1; overflow: hidden; height: 100%;
+        }
+        @media (max-width: 480px) {
+            .content-grid { grid-template-columns: 1fr; grid-template-rows: auto auto; overflow: visible; height: auto; }
+        }
+
+        .schedule-column { 
+            display: flex; flex-direction: column; gap: 0.5rem; 
+            height: 100%; overflow-y: auto; padding-right: 4px; 
+        }
+        
+        .period-row {
+            display: flex; align-items: center; flex-grow: 1;
+            background-color: var(--bg-surface); 
+            border: 1px solid rgba(255,255,255,0.03);
+            border-radius: var(--radius-sm); padding: 0 0.8rem;
+            min-height: 0; overflow: hidden;
+            transition: transform 0.2s ease, background 0.2s;
+        }
+        .period-row:hover { background-color: var(--bg-surface-hover); transform: translateX(2px); }
+
+        .period-num {
+            font-size: 1rem; color: var(--bg-body); background: var(--text-secondary);
+            width: 1.6rem; height: 1.6rem; line-height: 1.6rem; border-radius: 50%;
+            font-weight: 800; text-align: center; margin-right: 0.8rem; flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        body.mode-gentle .period-num { background: var(--text-muted); color: #fff; box-shadow: none; }
+
+        .period-subject {
+            font-family: var(--font-jp); 
+            font-size: calc(4rem * var(--scale-sched)); 
+            font-weight: 800;
+            flex-grow: 1; text-align: center; color: var(--text-primary);
+            line-height: 1; padding-bottom: 4px; white-space: nowrap;
+        }
+
+        .dismissal-box {
+            margin-top: 0.8rem; 
+            background: linear-gradient(135deg, rgba(30, 41, 59, 1), rgba(15, 23, 42, 1));
+            border: 2px solid var(--line);
+            border-radius: var(--radius-md);
+            padding: 0.8rem 0.5rem;
+            text-align: center; flex-shrink: 0; position: relative;
+        }
+        body.mode-gentle .dismissal-box { background: rgba(0,0,0,0.2); border: 2px solid var(--line); box-shadow: none; }
+        
+        .dismissal-label { 
+            font-size: 0.8rem; color: var(--text-muted); font-weight: 700; 
+            display: block; letter-spacing: 0.1em; margin-bottom: 4px; display: inline-block;
+        }
+        .dismissal-value { 
+            font-size: 2.8rem; font-weight: 700; 
+            line-height: 1; font-family: var(--font-main); display: block;
+        }
+        #dismissal-today { color: var(--text-primary); text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        #dismissal-next  { color: var(--text-secondary); }
+        body.mode-gentle #dismissal-today, body.mode-gentle #dismissal-next { color: var(--text-primary); text-shadow: none; }
+
+        .notes-column { 
+            display: flex; flex-direction: column; gap: 1rem; 
+            overflow: hidden; height: 100%; 
+        }
+        .note-section {
+            background-color: var(--bg-surface); border-radius: var(--radius-md);
+            padding: 1rem; flex-grow: 1; display: flex; flex-direction: column;
+            overflow: hidden; border: 1px solid var(--line);
+        }
+        .note-header {
+            font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase;
+            letter-spacing: 0.1em; margin-bottom: 0.5rem; border-bottom: 1px dashed var(--line);
+            padding-bottom: 0.3rem; flex-shrink: 0; font-weight: 800;
+        }
+        .note-list {
+            list-style: none; font-family: var(--font-jp); line-height: 1.3;
+            overflow-y: auto; flex-grow: 1; padding-right: 4px;
+        }
+        .note-list li { margin-bottom: 0.6rem; display: flex; align-items: baseline; width: 100%; }
+        .note-list li::before {
+            content: ""; display: inline-block; width: 6px; height: 6px; 
+            background: var(--accent-primary); border-radius: 2px;
+            margin-right: 0.8rem; flex-shrink: 0; transform: translateY(-3px);
+        }
+        .hw-text {
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            width: 100%; color: var(--text-primary); font-weight: 700;
+        }
+        .hw-size-l { font-size: calc(3.2rem * var(--scale-hw)); line-height: 1.1; } 
+        .hw-size-m { font-size: calc(2.6rem * var(--scale-hw)); line-height: 1.1; }
+        .hw-size-s { font-size: calc(2.0rem * var(--scale-hw)); line-height: 1.1; }
+        
+        #memo-today, #memo-next {
+            white-space: pre-wrap; overflow-y: auto; flex-grow: 1;
+            font-size: calc(3.2rem * var(--scale-memo)); line-height: 1.25; color: var(--text-primary); font-weight: 700;
+        }
+
+        /* =========================================
+           4. dB Meter View
+           ========================================= */
+        #view-meter {
+            background: radial-gradient(circle at 50% 50%, #1e293b 0%, #020617 100%);
+            border-radius: var(--radius-md); border: 1px solid var(--line);
+            overflow: hidden; position: relative;
+        }
+        body.mode-gentle #view-meter { background: #262626; }
+        
+        .meter-container { 
+            flex-grow: 1; display: flex; flex-direction: column; 
+            position: relative; padding: 2rem;
+        }
+
+        .db-display { 
+            display: flex; align-items: baseline; justify-content: center; 
+            gap: 0.5rem; margin-bottom: 0.5rem; 
+        }
+        #current-db { 
+            font-family: var(--font-clock);
+            font-size: 10rem; font-weight: 700; line-height: 1; 
+            font-variant-numeric: tabular-nums; 
+            color: var(--text-primary); 
+            transition: color 0.1s; 
+            text-shadow: 0 0 30px rgba(0,0,0,0.5); 
+        }
+        body.mode-gentle #current-db { text-shadow: none; }
+        
+        .db-unit { 
+            font-size: 2.5rem; font-weight: 700; color: var(--text-secondary); 
+            font-family: var(--font-main);
+        }
+        
+        .max-db-display { 
+            font-family: var(--font-clock); font-size: 2rem; font-weight: 700; 
+            color: var(--accent-primary); margin-bottom: 3rem; 
+            letter-spacing: 0.05em; 
+        }
+        
+        .db-bar-track { 
+            width: 80%; height: 16px; 
+            background: rgba(255,255,255,0.05); border-radius: 8px; 
+            overflow: hidden; position: relative; 
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); 
+            border: 1px solid var(--line);
+        }
+        .db-bar-fill { 
+            height: 100%; width: 0%; 
+            background: var(--success); border-radius: 8px; 
+            transition: width 0.1s linear, background-color 0.2s ease; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.5); 
+        }
+        body.mode-gentle .db-bar-fill { box-shadow: none; }
+
+        /* dB Meter Calibration UI */
+        .meter-settings-btn {
+            position: absolute; bottom: 1rem; right: 1rem;
+            background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+            color: var(--text-muted); width: 2.5rem; height: 2.5rem;
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s ease; z-index: 10;
+        }
+        .meter-settings-btn:hover {
+            background: rgba(56, 189, 248, 0.1); color: var(--accent-primary); border-color: var(--accent-primary);
+        }
+        body.mode-gentle .meter-settings-btn { background: rgba(0,0,0,0.2); }
+
+        .meter-calibration-panel {
+            display: none; position: absolute; bottom: 4rem; right: 1rem;
+            background: var(--bg-surface); backdrop-filter: blur(12px);
+            border: 1px solid var(--line); border-radius: var(--radius-md);
+            padding: 1.5rem; width: 280px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 20; color: var(--text-primary); animation: fadeIn 0.2s ease forwards;
+        }
+        body.mode-gentle .meter-calibration-panel { background: #2f3634; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
+
+        .calibration-row { display: flex; flex-direction: column; margin-bottom: 1rem; }
+        .calibration-row:last-child { margin-bottom: 0; }
+        .calibration-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
+        .calibration-label { font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); }
+        .calibration-val { font-family: var(--font-clock); font-size: 0.9rem; color: var(--accent-primary); }
+
+        /* =========================================
+           5. Timeline Logic
+           ========================================= */
+        #view-timeline {
+            background-color: var(--bg-body);
+            background-image: linear-gradient(to bottom, #111827, #020617);
+            border-radius: var(--radius-md); border: 1px solid var(--line);
+            overflow: hidden; display: none;
+            flex-direction: column; align-items: center; justify-content: center;
+            padding: 2rem; position: relative;
+        }
+        body.mode-gentle #view-timeline { background-image: none; background-color: var(--bg-body); }
+        #view-timeline.active { display: flex; }
+
+        .tl-container {
+            width: 80%; height: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center; position: relative;
+        }
+        .tl-message {
+            margin-bottom: 2rem; font-size: 1.2rem;
+            color: var(--text-secondary); font-family: var(--font-jp);
+            letter-spacing: 0.1em; text-transform: uppercase;
+        }
+        .tl-progress-track {
+            width: 100%; height: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px; position: relative; overflow: hidden;
+        }
+        .tl-progress-fill {
+            height: 100%; width: 0%;
+            background: var(--accent-primary);
+            border-radius: 8px; transition: width 1s linear;
+            box-shadow: 0 0 20px var(--accent-glow); opacity: 0.8;
+        }
+        body.mode-gentle .tl-progress-fill { background: var(--accent-primary); box-shadow: none; opacity: 1; }
+        .tl-labels {
+            width: 100%; display: flex; justify-content: space-between;
+            margin-top: 1rem; color: var(--text-muted);
+            font-size: 1.5rem; font-family: var(--font-main); font-weight: 700;
+        }
+        .tl-start-time, .tl-end-time { opacity: 0.8; font-variant-numeric: tabular-nums; }
+        
+        /* =========================================
+           6. Modal & Forms
+           ========================================= */
+        #modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px);
+            z-index: 1000; opacity: 0; animation: fadeIn 0.2s forwards;
+        }
+        #settings-modal {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 1000px; max-width: 95vw; height: 90vh; 
+            background: var(--bg-body);
+            border: 1px solid var(--line); border-radius: var(--radius-md);
+            display: flex; flex-direction: column; color: var(--text-primary);
+            overflow: hidden; font-size: 1rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        @media (max-width: 768px) {
+            #settings-modal { height: 95vh; top: 2.5vh; transform: translateX(-50%); }
+            .editor-grid { grid-template-columns: 1fr; overflow-y: auto; }
+            .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            .tab-btn { white-space: nowrap; padding: 1rem; flex: 0 0 auto; }
+        }
+
+        .modal-header {
+            padding: 1rem 1.5rem; background: var(--bg-surface);
+            border-bottom: 1px solid var(--line); display: flex;
+            justify-content: space-between; align-items: center; flex-shrink: 0;
+        }
+        .modal-title { font-size: 1.2rem; font-weight: 700; color: var(--accent-primary); letter-spacing: 0.05em; }
+        .close-btn { 
+            background: none; border: none; color: var(--text-muted); 
+            width: 40px; height: 40px; cursor: pointer; transition: color 0.2s; 
+            display: flex; align-items: center; justify-content: center;
+        }
+        .close-btn:hover { color: var(--text-primary); }
+
+        .tabs { display: flex; background: var(--bg-body); flex-shrink: 0; border-bottom: 1px solid var(--line); overflow-x: auto; }
+        .tab-btn {
+            flex: 1; padding: 1rem; background: transparent; border: none;
+            border-bottom: 3px solid transparent; color: var(--text-secondary);
+            cursor: pointer; font-weight: 600; font-size: 0.95rem; transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .tab-btn:hover { background: rgba(255,255,255,0.03); color: var(--text-primary); }
+        .tab-btn.active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); background: rgba(56,189,248,0.05); }
+        .tab-content { padding: 1.5rem; overflow-y: auto; flex-grow: 1; display: none; background: var(--bg-body); }
+        .tab-content.active { display: block; animation: fadeIn 0.3s; }
+
+        .editor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; height: 100%; }
+        .editor-col { display: flex; flex-direction: column; gap: 1rem; }
+        .form-label { color: var(--text-secondary); font-size: 0.85rem; font-weight: 700; display: block; margin-bottom: 6px; }
+        
+        .form-row { 
+            display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.5rem;
+            background: var(--bg-surface); padding: 0.5rem; border-radius: var(--radius-sm);
+            border: 1px solid transparent; transition: border-color 0.2s;
+        }
+        .form-row:focus-within { border-color: var(--accent-primary); }
+
+        input, select, textarea {
+            background: var(--bg-input); border: 1px solid var(--line); color: var(--text-primary);
+            padding: 0.6rem; border-radius: var(--radius-sm); font-size: 1rem; 
+            font-family: var(--font-jp); width: 100%; transition: all 0.2s;
+        }
+        input:focus, select:focus, textarea:focus { 
+            border-color: var(--accent-primary); box-shadow: 0 0 0 3px rgba(56,189,248,0.2); 
+        }
+        
+        .subject-select { flex-grow: 1; border: none; background: transparent; cursor: pointer; padding: 0.2rem; }
+        .subject-input-custom { flex-grow: 1; display: none; margin-left: 0.5rem; }
+        .homework-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+        .hw-select { width: 140px; }
+        .hw-page { width: 80px; text-align: center;}
+        .hw-custom { flex-grow: 1; display: none; }
+
+        .btn-primary {
+            background: var(--accent-primary); color: #0f172a; border: none; 
+            padding: 0.8rem; font-weight: 700; border-radius: 6px; 
+            cursor: pointer; width: 100%; text-align: center; font-size: 1rem;
+            transition: filter 0.2s;
+        }
+        .btn-primary:hover { filter: brightness(1.1); }
+        .btn-unsaved { background-color: var(--warning) !important; color: #000 !important; animation: pulse 2s infinite; }
+        .btn-success { background-color: var(--success) !important; color: #fff !important; }
+        
+        .btn-update { background-color: var(--success) !important; color: #fff !important; }
+        .btn-cancel { background-color: var(--text-muted) !important; color: #fff !important; }
+
+        .btn-sm { padding: 4px 10px; font-size: 0.8rem; background: rgba(239,68,68,0.1); color: var(--danger); border: 1px solid var(--danger); border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+        .btn-sm:hover { background: var(--danger); color: #fff; }
+        
+        .btn-edit-sm { 
+            padding: 4px 10px; font-size: 0.8rem; 
+            background: rgba(56,189,248,0.1); color: var(--accent-primary); 
+            border: 1px solid var(--accent-primary); border-radius: 4px; 
+            cursor: pointer; transition: all 0.2s; 
+        }
+        .btn-edit-sm:hover { background: var(--accent-primary); color: #000; }
+
+        .btn-add { 
+            background: transparent; border: 1px dashed var(--line); color: var(--text-muted); 
+            width: 100%; padding: 0.8rem; border-radius: 6px; cursor: pointer; transition: all 0.2s; 
+        }
+        .btn-add:hover { border-color: var(--accent-primary); color: var(--accent-primary); background: rgba(56,189,248,0.05); }
+        .edit-link { background: none; border: none; color: var(--accent-primary); cursor: pointer; font-size: 0.85rem; text-decoration: underline; margin-left: auto; }
+
+        .radio-group { display: inline-flex; gap: 4px; background: var(--bg-surface); padding: 4px; border-radius: 8px; border: 1px solid var(--line); }
+        .radio-label { padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; color: var(--text-secondary); transition: all 0.2s; font-size: 0.9rem; }
+        .radio-label:hover { color: var(--text-primary); }
+        .radio-label:has(input:checked) { background: var(--accent-primary); color: #000; font-weight: bold; }
+        .radio-label input { display: none; }
+
+        .list-editor-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: var(--bg-body); z-index: 20; padding: 2rem;
+            display: none; flex-direction: column;
+        }
+        #list-editor-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+        .list-editor-row { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); background: var(--bg-surface); padding: 10px; border-radius: 6px; }
+
+        #toast {
+            visibility: hidden; min-width: 300px; margin-left: -150px; 
+            background-color: var(--success); color: #fff; text-align: center; 
+            border-radius: 50px; padding: 12px 24px; position: fixed; z-index: 2000;
+            left: 50%; bottom: 80px; font-size: 1rem; font-weight: bold;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); opacity: 0; transition: all 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            transform: translateY(20px);
+        }
+        #toast.show { visibility: visible; opacity: 1; bottom: 100px; transform: translateY(0); }
+        #toast.error { background-color: var(--danger); }
+
+        /* Dialog */
+        #dialog-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px);
+            z-index: 3000; opacity: 0; animation: fadeIn 0.2s forwards;
+            align-items: center; justify-content: center;
+        }
+        .dialog-box {
+            background: var(--bg-body); border: 1px solid var(--line); border-radius: var(--radius-md); 
+            padding: 2rem; width: 400px; max-width: 90vw; text-align: center; 
+            box-shadow: 0 15px 30px rgba(0,0,0,0.5); transform: translateY(20px);
+            animation: slideUp 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+        }
+        @keyframes slideUp { to { transform: translateY(0); } }
+
+        .scheduled-msg-item {
+            background: var(--bg-body); border: 1px solid var(--line);
+            border-radius: 6px; padding: 10px; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 10px;
+            transition: background 0.2s;
+        }
+        .scheduled-msg-item.editing {
+            border-color: var(--accent-primary);
+            background: rgba(56,189,248,0.1);
+        }
+
+        .time-badge {
+            background: var(--accent-primary); color: #000; font-weight: bold;
+            padding: 2px 8px; border-radius: 4px; font-size: 0.9rem;
+        }
+        .color-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; border: 1px solid #fff; box-shadow: 0 0 5px rgba(255,255,255,0.5); }
+        .set-item {
+            padding: 10px; cursor: pointer; border-radius: 6px; margin-bottom: 5px;
+            border: 1px solid transparent; background: var(--bg-surface);
+            transition: all 0.2s;
+        }
+        .set-item:hover { background: var(--bg-surface-hover); }
+        .set-item.selected { border-color: var(--accent-primary); background: rgba(56,189,248,0.1); }
+
+        /* =========================================
+           7. Ranking Mode UI
+           ========================================= */
+        #ranking-results {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 4px; /* 15個が入りやすいようコンパクトに */
+            align-content: start;
+            flex: 1 1 50%; /* 高さを均等に50%確保 */
+            min-height: 0; /* FlexBox内でoverflowを効かせるため必須 */
+            overflow-y: auto; 
+            margin-bottom: 0; 
+            padding-right: 5px;
+            padding-bottom: 5px;
+        }
+        @media (max-width: 600px) {
+            #ranking-results {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .rank-item {
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center;
+            padding: 0.3rem 0.5rem; /* よりコンパクトに */
+            margin-bottom: 0; 
+            background: var(--bg-surface); 
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--line); 
+            text-align: center;
+            min-width: 0;
+            min-height: 40px; /* 15個が入りやすいよう高さを抑える */
+            transition: all 0.3s ease;
+        }
+        .rank-item-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            width: 100%;
+            margin-bottom: 0.1rem;
+            z-index: 2; /* for shimmer effect */
+        }
+        .rank-number {
+            font-size: 1.1rem;
+            font-weight: 900;
+            flex-shrink: 0;
+            z-index: 2;
+        }
+        .rank-name {
+            font-size: 0.95rem;
+            font-weight: 700;
+            white-space: normal;
+            word-break: break-all;
+            overflow-wrap: break-word;
+            line-height: 1.1;
+            z-index: 2;
+        }
+        .rank-time {
+            font-family: var(--font-clock); 
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            z-index: 2;
+        }
+
+        /* --- Tiers (ランクごとの表示設定) --- */
+        @keyframes shimmer { 0% { left: -100%; } 20% { left: 200%; } 100% { left: 200%; } }
+        
+        /* Tier 1 (1-3位): キラキラエフェクト追加 */
+        .rank-tier-1 { position: relative; overflow: hidden; }
+        .rank-tier-1::after {
+            content: ""; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0.4) 50%, rgba(255,255,255,0) 100%);
+            transform: skewX(-20deg); animation: shimmer 3s infinite; z-index: 1; pointer-events: none;
+        }
+        .rank-1 { background: linear-gradient(135deg, rgba(255,215,0,0.15), rgba(255,215,0,0.02)); border-color: #ffd700; color: #ffd700; box-shadow: 0 0 15px rgba(255,215,0,0.2); }
+        .rank-2 { background: linear-gradient(135deg, rgba(192,192,192,0.15), rgba(192,192,192,0.02)); border-color: #c0c0c0; color: #c0c0c0; box-shadow: 0 0 15px rgba(192,192,192,0.2); }
+        .rank-3 { background: linear-gradient(135deg, rgba(205,127,50,0.15), rgba(205,127,50,0.02)); border-color: #cd7f32; color: #cd7f32; box-shadow: 0 0 15px rgba(205,127,50,0.2); }
+        .rank-1 .rank-time { color: #ffd700; }
+        .rank-2 .rank-time { color: #c0c0c0; }
+        .rank-3 .rank-time { color: #cd7f32; }
+
+        /* Tier 2 (4-6位): シアン系 */
+        .rank-tier-2 { border-color: var(--accent-primary); color: var(--accent-primary); background: rgba(56,189,248,0.05); }
+        .rank-tier-2 .rank-time { color: var(--accent-primary); }
+
+        /* Tier 3 (7-9位): エメラルドグリーン系 */
+        .rank-tier-3 { border-color: #10b981; color: #10b981; background: rgba(16,185,129,0.05); } 
+        .rank-tier-3 .rank-time { color: #10b981; }
+
+        /* Tier 4 (10-12位): パープル系 */
+        .rank-tier-4 { border-color: #a855f7; color: #a855f7; background: rgba(168,85,247,0.05); } 
+        .rank-tier-4 .rank-time { color: #a855f7; }
+
+        /* Tier 5 (13-15位): スレート/グレー系 */
+        .rank-tier-5 { border-color: var(--text-muted); color: var(--text-secondary); background: rgba(100,116,139,0.05); }
+        .rank-tier-5 .rank-time { color: var(--text-secondary); }
+
+        #ranking-students {
+            flex: 1 1 50%; /* 高さを均等に50%確保 */
+            min-height: 0; /* FlexBox内でoverflowを効かせるため必須 */
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 4px; /* よりコンパクトに */
+            overflow-y: auto; 
+            border-top: 1px solid var(--line); 
+            padding-top: 10px; 
+            margin-top: 10px;
+            align-content: start;
+        }
+
+        .student-btn {
+            background: var(--bg-input); border: 1px solid var(--line);
+            color: var(--text-primary); border-radius: var(--radius-sm);
+            padding: 0.5rem; text-align: center; cursor: pointer;
+            font-size: 0.95rem; font-family: var(--font-jp); font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+            min-height: 40px; /* 15個が入りやすいよう高さを抑える */
+            transition: all 0.2s;
+            
+            /* 堅牢化: 長押し時のOS標準挙動（虫眼鏡・選択）を完全防止 */
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: pan-y; /* 上下スクロールは許可し、ズームやスワイプを防止 */
+        }
+        .student-btn:hover { background: var(--bg-surface-hover); border-color: var(--text-secondary); }
+        .student-btn:active { transform: scale(0.95); }
+        .student-btn.tapped {
+            opacity: 0.3; background: var(--success); border-color: var(--success);
+            color: #fff; text-shadow: none; pointer-events: auto; /* 長押しキャンセルを許可するため */
+        }
+        body.mode-gentle .student-btn.tapped { background: #4a5c54; border-color: transparent; }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <!-- CLOCK AREA -->
+        <div class="clock-area">
+            <div id="clock">12:00</div>
+        </div>
+
+        <!-- TICKER -->
+        <div class="ticker-container" id="ticker-container">
+            <div class="ticker-text" id="ticker-display"></div>
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="header-controls">
+            <div class="layout-switcher">
+                <button class="layout-btn active" id="layout-dual" title="2画面モード" onclick="switchLayout('dual')" aria-label="Switch to Dual View">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="12" y1="3" x2="12" y2="21"></line></svg>
+                </button>
+                <button class="layout-btn" id="layout-ranking" title="ランキングモード" onclick="switchLayout('ranking')" aria-label="Switch to Ranking">
+                    <svg viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></svg>
+                </button>
+                <button class="layout-btn" id="layout-meter" title="dB測定器モード" onclick="switchLayout('meter')" aria-label="Switch to dB Meter">
+                    <svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+                </button>
+                <button class="layout-btn" id="layout-timeline" title="タイムラインモード" onclick="switchLayout('timeline')" aria-label="Switch to Timeline">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                </button>
+            </div>
+
+            <button id="gentle-btn" class="icon-btn" title="低コントラストモード" onclick="toggleGentleMode()" aria-label="Toggle Low Contrast Mode">
+                <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+
+            <button id="settings-btn" class="icon-btn" title="設定" aria-label="Settings">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <!-- LEFT PANEL -->
+        <div class="panel" style="padding:0;">
+            <!-- VIEW: Today Normal -->
+            <div id="view-today-normal" class="view-content active" style="padding: 1rem 1.5rem;">
+                <div class="panel-header">
+                    <div>
+                        <span class="label-en">TODAY</span>
+                        <div class="date-display" id="date-today">--月--日(曜)</div>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div class="schedule-column">
+                        <div id="schedule-today" style="display: flex; flex-direction: column; gap: 6px; flex-grow: 1;"></div>
+                        <div class="dismissal-box">
+                            <span class="dismissal-label">下校時刻</span>
+                            <span class="dismissal-value" id="dismissal-today">--:--</span>
+                        </div>
+                    </div>
+                    <div class="notes-column">
+                        <div class="note-section">
+                            <div class="note-header">Homework</div>
+                            <ul class="note-list" id="homework-today"></ul>
+                        </div>
+                        <div class="note-section">
+                            <div class="note-header">Memo / Bring</div>
+                            <div class="note-list jp-text" id="memo-today"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: Ranking Mode (Flex: Column で上下完全二分割) -->
+            <div id="view-today-ranking" class="view-content" style="padding: 1rem 1.5rem;">
+                <div class="panel-header" style="flex-shrink: 0;">
+                    <span class="label-en" style="color:var(--ticker-yellow);">RANKING MODE</span>
+                    <button class="btn-sm" onclick="resetRanking()" style="border-color:var(--text-muted); color:var(--text-secondary); background:transparent; width:auto; margin:0;">ランキングをリセット</button>
+                </div>
+                <div style="font-size:0.85rem; color:var(--text-muted); text-align:right; margin-bottom:5px; flex-shrink: 0;">
+                    ※間違えて押した場合は名前を「長押し」でキャンセルできます
+                </div>
+                <!-- 上半部: 順位表示エリア (Grid) -->
+                <div id="ranking-results"></div>
+                <!-- 下半部: 生徒ボタンエリア (Grid) -->
+                <div id="ranking-students"></div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL (Switchable) -->
+        <div class="panel">
+            
+            <!-- VIEW 1: Next Day (Default) -->
+            <div id="view-next-day" class="view-content active">
+                <div class="panel-header">
+                    <div style="text-align: right; width: 100%;">
+                        <span class="label-en" style="color:var(--text-secondary);">NEXT DAY</span>
+                        <div class="date-display" id="date-next" style="color:var(--text-secondary);">--月--日(曜)</div>
+                    </div>
+                </div>
+                <div class="content-grid">
+                    <div class="schedule-column">
+                        <div id="schedule-next" style="display: flex; flex-direction: column; gap: 6px; flex-grow: 1;"></div>
+                        <div class="dismissal-box" style="border-color: var(--line); background: var(--bg-surface); box-shadow:none;">
+                            <span class="dismissal-label" style="color:var(--text-muted); background:transparent;">下校時刻</span>
+                            <span class="dismissal-value" id="dismissal-next">--:--</span>
+                        </div>
+                    </div>
+                    <div class="notes-column">
+                        <div class="note-section" style="border-style: dashed;">
+                            <div class="note-header">Homework</div>
+                            <ul class="note-list" id="homework-next"></ul>
+                        </div>
+                        <div class="note-section" style="border-style: dashed;">
+                            <div class="note-header">Memo / Bring</div>
+                            <div class="note-list jp-text" id="memo-next"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 2: dB Meter -->
+            <div id="view-meter" class="view-content">
+                <div class="panel-header" style="justify-content:space-between; align-items:center;">
+                    <span class="label-en" style="color:var(--text-secondary);">NOISE METER</span>
+                    <button class="btn-sm" onclick="resetMaxDb()" style="margin:0; width:auto; border-color:var(--text-muted); color:var(--text-secondary); background:transparent;">MAXリセット</button>
+                </div>
+                
+                <div class="meter-container">
+                    <div id="meter-start-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%;">
+                        <svg viewBox="0 0 24 24" style="width:64px;height:64px;margin-bottom:1.5rem;color:var(--accent-primary);"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+                        <button class="btn-primary" onclick="initMic()" style="width:auto; padding:1rem 2.5rem; font-size:1.2rem; box-shadow:0 10px 20px rgba(56,189,248,0.2);">マイクを有効にして測定開始</button>
+                        <p style="margin-top:1rem; color:var(--text-muted); font-size:0.9rem;">※ブラウザのマイク許可ダイアログが出た場合は「許可」を選択してください。</p>
+                    </div>
+                    
+                    <div id="meter-active-screen" style="display:none; flex-direction:column; align-items:center; justify-content:center; height:100%; width:100%;">
+                        <div class="db-display">
+                            <span id="current-db">--</span>
+                            <span class="db-unit">dB</span>
+                        </div>
+                        
+                        <div class="max-db-display">
+                            MAX: <span id="max-db">--</span>
+                        </div>
+                        
+                        <div class="db-bar-track">
+                            <div id="db-bar-fill" class="db-bar-fill"></div>
+                        </div>
+                    </div>
+
+                    <!-- キャリブレーションボタンとパネル -->
+                    <button id="meter-calib-btn" class="meter-settings-btn" title="マイク感度調整" onclick="toggleCalibrationPanel()" style="display: none;">
+                        <svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                    </button>
+
+                    <div id="meter-calib-panel" class="meter-calibration-panel">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:0.5rem; margin-bottom:1rem;">
+                            <span style="font-weight:700; font-size:1rem; color:var(--text-primary);">キャリブレーション</span>
+                            <button onclick="toggleCalibrationPanel()" style="background:none; border:none; color:var(--text-muted); cursor:pointer;"><svg viewBox="0 0 24 24" style="width:20px;height:20px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+                        </div>
+                        
+                        <div class="calibration-row">
+                            <div class="calibration-header">
+                                <span class="calibration-label">基準値 (Base Offset)</span>
+                                <span class="calibration-val" id="val-db-offset">115</span>
+                            </div>
+                            <input type="range" id="slider-db-offset" min="50" max="150" step="1" value="115" style="accent-color:var(--accent-primary);">
+                            <span style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">静寂時の数値を調整</span>
+                        </div>
+
+                        <div class="calibration-row">
+                            <div class="calibration-header">
+                                <span class="calibration-label">感度 (Sensitivity)</span>
+                                <span class="calibration-val" id="val-db-sens">1.00x</span>
+                            </div>
+                            <input type="range" id="slider-db-sens" min="0.1" max="3.0" step="0.05" value="1.0" style="accent-color:var(--accent-primary);">
+                            <span style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">音の振れ幅を調整</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 3: Timeline (Ambient) -->
+            <div id="view-timeline" class="view-content">
+                <div class="tl-container">
+                    <div class="tl-message">Current Progress</div>
+                    <div class="tl-progress-track">
+                        <div class="tl-progress-fill" id="tl-fill"></div>
+                    </div>
+                    <div class="tl-labels">
+                        <span class="tl-start-time" id="tl-start">08:00</span>
+                        <span class="tl-end-time" id="tl-end">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div id="toast">保存しました</div>
+
+    <!-- カスタムダイアログ -->
+    <div id="dialog-overlay">
+        <div class="dialog-box">
+            <div id="dialog-message" style="margin-bottom:1.5rem; font-size:1.1rem; color:var(--text-primary); white-space:pre-wrap; word-break:break-all;"></div>
+            <input type="text" id="dialog-input" style="display:none; margin-bottom:1.5rem; width:100%; text-align:center;">
+            <div style="display:flex; justify-content:center; gap:1rem;">
+                <button id="dialog-btn-cancel" class="btn-primary btn-cancel" style="width:100px;">キャンセル</button>
+                <button id="dialog-btn-ok" class="btn-primary" style="width:100px;">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="modal-overlay">
+        <div id="settings-modal">
+            
+            <!-- List Editor Overlay -->
+            <div id="list-editor-view" class="list-editor-overlay">
+                <div style="display:flex; justify-content:space-between; margin-bottom:1rem; border-bottom:1px solid var(--line); padding-bottom:1rem;">
+                    <h3 id="list-editor-title" style="color:var(--accent-primary);">リスト編集</h3>
+                    <button class="btn-primary" onclick="closeListEditor()" style="width: auto;">完了して戻る</button>
+                </div>
+                <div style="flex-grow:1; overflow-y:auto;">
+                    <div style="margin-bottom: 1.5rem; display: flex; gap: 10px;">
+                        <input type="text" id="new-item-input" placeholder="新しい項目名...">
+                        <button class="btn-primary" id="add-new-item-btn" style="width: auto; padding: 0 2rem;">追加</button>
+                    </div>
+                    <div id="list-editor-items"></div>
+                </div>
+            </div>
+
+            <div class="modal-header">
+                <div class="modal-title">SETTINGS</div>
+                <button class="close-btn" id="close-modal" aria-label="Close Modal"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+            </div>
+            
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="tab-daily">毎日編集</button>
+                <button class="tab-btn" data-tab="tab-message">メッセージ</button>
+                <button class="tab-btn" data-tab="tab-ranking">ランキング</button> <!-- NEW -->
+                <button class="tab-btn" data-tab="tab-master">基本時間割</button>
+                <button class="tab-btn" data-tab="tab-holiday">休日</button>
+                <button class="tab-btn" data-tab="tab-display">表示</button>
+                <button class="tab-btn" data-tab="tab-data">データ</button>
+            </div>
+
+            <!-- Tab: Daily -->
+            <div id="tab-daily" class="tab-content active">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 1rem;">
+                    <div class="radio-group" id="date-radio-group">
+                        <label class="radio-label"><input type="radio" name="edit-target" value="0" checked>今日</label>
+                        <label class="radio-label"><input type="radio" name="edit-target" value="1">次回</label>
+                        <label class="radio-label"><input type="radio" name="edit-target" value="2">次々回</label>
+                    </div>
+                    <span id="edit-date-display" style="color:var(--accent-primary); font-weight:800; font-size:1.5rem;">--月--日</span>
+                </div>
+
+                <div class="editor-grid">
+                    <div class="editor-col">
+                        <div>
+                            <div style="display:flex; justify-content:space-between;">
+                                <span class="form-label">時間割</span>
+                                <button type="button" class="edit-link" onclick="openListEditor('subjects')">科目編集</button>
+                            </div>
+                            <div class="schedule-input-container" id="daily-schedule-inputs" style="display:flex; gap:1rem;"></div>
+                        </div>
+                        <div>
+                            <span class="form-label">下校時刻</span>
+                            <input type="time" id="daily-dismissal" style="font-size:1.5rem; text-align:center;">
+                        </div>
+                    </div>
+
+                    <div class="editor-col">
+                        <div>
+                            <div style="display:flex; justify-content:space-between;">
+                                <span class="form-label">宿題</span>
+                                <button type="button" class="edit-link" onclick="openListEditor('homework')">種別編集</button>
+                            </div>
+                            <div id="daily-homework-container" style="max-height: 250px; overflow-y: auto; background:var(--bg-surface); padding:5px; border-radius:var(--radius-sm); border:1px solid var(--line);"></div>
+                            <button type="button" id="add-hw-btn" class="btn-add" style="margin-top:5px;">+ 宿題追加</button>
+                        </div>
+
+                        <div style="flex-grow:1; display:flex; flex-direction:column;">
+                            <span class="form-label">連絡事項 (Memo)</span>
+                            <textarea id="daily-memo" style="flex-grow:1; resize:none; font-size:1.2rem;"></textarea>
+                        </div>
+                        
+                        <button class="btn-primary" id="save-daily">保存しました (Auto-Saved)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Message -->
+            <div id="tab-message" class="tab-content">
+                <div style="display:grid; grid-template-columns: 300px 1fr; gap:1.5rem; height:100%;">
+                    
+                    <div style="display:flex; flex-direction:column; gap:1.5rem; border-right:1px solid var(--line); padding-right:1.5rem;">
+                        <div>
+                            <span class="form-label" style="color:var(--accent-primary);">曜日ごとのセット割当</span>
+                            <div id="weekly-set-assign" style="display:flex; flex-direction:column; gap:8px; margin-top:10px;"></div>
+                        </div>
+                        <div style="flex-grow:1; display:flex; flex-direction:column;">
+                            <span class="form-label">メッセージセット一覧</span>
+                            <button class="btn-add" id="create-set-btn" style="margin:5px 0 10px 0;">+ 新規セット作成</button>
+                            <div id="message-sets-list" style="flex-grow:1; overflow-y:auto; border:1px solid var(--line); border-radius:var(--radius-sm); padding:5px;"></div>
+                        </div>
+                    </div>
+
+                    <div id="set-editor-area" style="display:none; flex-direction:column; gap:1rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:10px;">
+                            <input type="text" id="current-set-name" style="font-size:1.2rem; font-weight:bold; width:300px;">
+                            <div style="display:flex; gap:10px;">
+                                <button class="btn-sm" onclick="saveCurrentSetName()">名前保存</button>
+                                <button class="btn-sm" onclick="deleteCurrentSet()" style="border-color:var(--danger); color:var(--danger);">セット削除</button>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; flex-grow:1; overflow:hidden;">
+                            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:5px;">
+                                <span class="form-label" style="color:var(--warning);">時間指定・期間表示 (割り込み)</span>
+                                
+                                <!-- TEMPLATE FEATURE UI -->
+                                <div style="display:flex; gap:5px; align-items:center;">
+                                    <select id="template-select" style="width:150px; font-size:0.8rem; padding:0.4rem;">
+                                        <option value="">テンプレートを選択...</option>
+                                    </select>
+                                    <button class="btn-sm" onclick="loadSchedTemplate()" style="white-space:nowrap;">読込</button>
+                                    <button class="btn-sm" onclick="saveSchedTemplate()" style="white-space:nowrap;">保存</button>
+                                    <button class="btn-sm" onclick="deleteSchedTemplate()" style="white-space:nowrap; border-color:var(--danger); color:var(--danger);">削除</button>
+                                </div>
+                            </div>
+
+                            <div style="background:var(--bg-surface); padding:10px; border-radius:var(--radius-sm); border:1px solid var(--line); margin-bottom:10px;">
+                                <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                                    <input type="time" id="sched-start" style="width:80px;">
+                                    <span>~</span>
+                                    <input type="time" id="sched-end" style="width:80px;">
+                                    <span style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;">※開始時刻になると表示されます</span>
+                                </div>
+                                <input type="text" id="sched-text" placeholder="内容（必須）" style="margin-bottom:5px;">
+                                <div style="display:flex; gap:5px;">
+                                    <select id="sched-sound" style="flex:1;">
+                                        <option value="none">音なし</option>
+                                        <option value="chime">🔔 チャイム</option>
+                                        <option value="notify">🎵 通知</option>
+                                        <option value="sparkle">✨ きらめき</option>
+                                        <option value="alarm">⚠️ アラーム</option>
+                                        <option value="gong">🔘 ポーン</option>
+                                    </select>
+                                    <button class="btn-sm" type="button" onclick="previewSchedSound()" style="height:38px;">視聴</button>
+                                </div>
+                                <div style="display:flex; gap:5px; margin-top:5px;">
+                                    <select id="sched-color" style="flex:1;">
+                                        <option value="yellow">🟨 黄</option>
+                                        <option value="red">🟥 赤</option>
+                                        <option value="blue">🟦 青</option>
+                                        <option value="white">⬜ 白</option>
+                                    </select>
+                                    
+                                    <!-- Dynamic Action Button (Add / Update) -->
+                                    <div style="display:flex; gap:5px; flex:0 0 auto;">
+                                        <button class="btn-primary" id="btn-sched-action" onclick="handleSchedAction()" style="width:80px;">追加</button>
+                                        <button class="btn-primary btn-cancel" id="btn-sched-cancel" onclick="cancelSchedEdit()" style="width:60px; display:none;">中止</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="sched-msg-list" style="flex-grow:1; overflow-y:auto; border:1px solid var(--line); border-radius:var(--radius-sm); padding:5px;"></div>
+                        </div>
+                    </div>
+                    <div id="no-set-selected" style="display:flex; align-items:center; justify-content:center; color:var(--text-muted);">
+                        左側のリストからセットを選択するか、新規作成してください。
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Ranking Settings (NEW) -->
+            <div id="tab-ranking" class="tab-content">
+                <div style="display:flex; flex-direction:column; gap:1.5rem; max-width:600px; margin:0 auto; height:100%;">
+                    <div>
+                        <span class="form-label" style="color:var(--accent-primary);">計測開始時間</span>
+                        <input type="time" id="ranking-start-time" style="width:150px; font-size:1.2rem; text-align:center;">
+                        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:5px;">指定した時間から児童がタップするまでの経過時間を表示します。</p>
+                    </div>
+
+                    <!-- NEW: タイム表示形式 -->
+                    <div>
+                        <span class="form-label" style="color:var(--accent-primary);">タイム表示形式</span>
+                        <div class="radio-group" style="margin-top:5px; flex-wrap: wrap;">
+                            <label class="radio-label">
+                                <input type="radio" name="ranking-time-format" value="passed">
+                                経過時間 (◯分◯秒)
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="ranking-time-format" value="clock">
+                                タップした時刻
+                            </label>
+                        </div>
+                    </div>
+
+                    <div style="flex-grow:1; display:flex; flex-direction:column;">
+                        <span class="form-label" style="color:var(--accent-primary);">児童名リスト</span>
+                        <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:5px;">※ 1行につき1人の名前を入力してください。（Excelからのコピペも可能です）</p>
+                        <textarea id="ranking-students-input" style="flex-grow:1; resize:none; font-size:1rem; padding:1rem; line-height:1.6;"></textarea>
+                    </div>
+                    <button class="btn-primary" onclick="saveRankingSettings()">ランキング設定を保存</button>
+                </div>
+            </div>
+
+            <!-- Tab: Master -->
+            <div id="tab-master" class="tab-content">
+                <div><span class="form-label">曜日選択</span><select id="master-day-select" style="margin-bottom:1rem; width:200px;"><option value="1">月曜日</option><option value="2">火曜日</option><option value="3">水曜日</option><option value="4">木曜日</option><option value="5">金曜日</option></select></div>
+                <div class="schedule-input-container" id="master-schedule-inputs" style="display:flex; gap:1rem; margin-bottom:1rem;"></div>
+                <div><span class="form-label">基本下校時刻</span><input type="time" id="master-dismissal" style="width:200px;"></div>
+                <button class="btn-primary" id="save-master" style="margin-top:2rem;">マスター保存</button>
+            </div>
+            
+            <!-- Tab: Holiday -->
+            <div id="tab-holiday" class="tab-content">
+                <div style="background:var(--bg-surface); padding:1rem; border-radius:var(--radius-sm); display:flex; gap:10px; align-items:center;">
+                    <span>期間:</span><input type="date" id="holiday-start"><span>〜</span><input type="date" id="holiday-end"><button class="btn-primary" id="add-holiday-btn" style="width:auto; margin-left:auto;">休日登録</button>
+                </div>
+                <div style="color:var(--text-muted); font-size:0.8rem; margin-top:4px;">※終了日を空欄にすると1日のみ登録されます。</div>
+                <ul id="holiday-list" style="margin-top:1rem;"></ul>
+            </div>
+            
+            <!-- Tab: Display -->
+            <div id="tab-display" class="tab-content">
+                <div style="display:flex; flex-direction:column; gap:2rem; max-width:600px; margin:0 auto;">
+                    <h3 style="color:var(--accent-primary); border-bottom:1px solid var(--line); padding-bottom:10px;">表示設定</h3>
+                    
+                    <div>
+                        <span class="form-label">タイムライン開始時刻 (Start Time):</span>
+                        <input type="time" id="config-timeline-start" style="font-size:1.2rem; width:150px; text-align:center;">
+                    </div>
+
+                    <div style="border-top:1px dashed var(--line); margin-top:10px; padding-top:20px;">
+                        <span class="form-label">時間割（Schedule）文字サイズ: <span id="label-scale-sched">100%</span></span>
+                        <input type="range" id="scale-sched" min="0.8" max="1.5" step="0.05" value="1.0" style="width:100%; accent-color:var(--accent-primary);">
+                    </div>
+
+                    <div>
+                        <span class="form-label">宿題（Homework）文字サイズ: <span id="label-scale-hw">100%</span></span>
+                        <input type="range" id="scale-hw" min="0.8" max="1.5" step="0.05" value="1.0" style="width:100%; accent-color:var(--accent-primary);">
+                    </div>
+                    <div>
+                        <span class="form-label">連絡事項（Memo）文字サイズ: <span id="label-scale-memo">100%</span></span>
+                        <input type="range" id="scale-memo" min="0.8" max="1.5" step="0.05" value="1.0" style="width:100%; accent-color:var(--accent-primary);">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab: Data -->
+            <div id="tab-data" class="tab-content">
+                <div style="text-align:center; padding:3rem;"><p style="margin-bottom:2rem; color:var(--text-secondary);">データの保存・復元</p><div style="display:flex; gap:20px; justify-content:center;"><button class="btn-primary" id="export-btn" style="width:200px;">書き出し (.json)</button><button class="btn-primary" onclick="document.getElementById('file-input').click()" style="background:transparent; border:1px solid var(--accent-primary); color:var(--accent-primary); width:200px;">読み込み</button><input type="file" id="file-input" accept=".json" style="display:none;"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================
+           1. Core Config & State
+           ========================================= */
+        const DEFAULT_SUBJECTS = ["国", "算", "理", "社", "外", "図", "音", "家", "体", "書", "道", "学活", "総", "ク", "委", "代", "無し", "その他"];
+        const DEFAULT_HOMEWORK_TYPES = [
+            { name: "漢ド", count: 10 }, { name: "計ド", count: 10 }, { name: "算学", count: 8 }, { name: "国学", count: 8 }, 
+            { name: "象ノート", count: 8 }, { name: "算プリ", count: 5 }, { name: "漢ミニ直し", count: 4 }, { name: "社プリ", count: 3 }, 
+            { name: "社プリ直し", count: 3 }, { name: "理プリ", count: 3 }, { name: "日記", count: 2 }, { name: "その他", count: 0 }
+        ];
+        const PAGE_REQUIRED_TYPES = ["漢ド", "計ド", "算学", "国学"];
+        const NATIONAL_HOLIDAYS = ["2025-01-01", "2025-01-13", "2025-02-11", "2025-02-23", "2025-02-24", "2025-03-20", "2025-04-29", "2025-05-03", "2025-05-04", "2025-05-05", "2025-05-06", "2025-07-21", "2025-08-11", "2025-09-15", "2025-09-23", "2025-10-13", "2025-11-03", "2025-11-23", "2025-11-24"];
+        
+        // Main Application State
+        let appState = {
+            layoutMode: 'dual', 
+            customHolidays: [],
+            masterSchedule: { "1": ["国", "算", "理", "社", "学活", "無し"], "2": ["国", "算", "図", "図", "体", "国"], "3": ["道", "算", "国", "社", "音", "無し"], "4": ["国", "算", "理", "体", "外", "書"], "5": ["国", "算", "総", "総", "学活", "無し"] },
+            masterDismissal: { "1": "14:30", "2": "15:30", "3": "13:30", "4": "15:30", "5": "14:30" },
+            dailyLogs: {},
+            homeworkTypes: JSON.parse(JSON.stringify(DEFAULT_HOMEWORK_TYPES)),
+            subjects: [...DEFAULT_SUBJECTS],
+            messageSets: { "default": { id: "default", name: "通常日課", loopMessages: [], scheduledMessages: [] } },
+            weeklySetAssign: { "1": "default", "2": "default", "3": "default", "4": "default", "5": "default" },
+            scheduledTemplates: [],
+            config: {
+                fontScaleHw: 1.0,
+                fontScaleMemo: 1.0,
+                fontScaleSched: 1.0,
+                timelineStart: "08:00",
+                dbOffset: 115,
+                dbSensitivity: 1.0
+            },
+            rankingSettings: {
+                students: Array.from({length: 30}, (_, i) => `${i+1}番`),
+                startTime: "15:00",
+                timeFormat: "passed"
+            },
+            rankingData: [] // now holds { name, timestamp, rank, timeText(for legacy) }
+        };
+
+        // Runtime Variables
+        let calculatedDates = [];
+        let currentTickerIndex = 0;
+        let autoSaveTimer = null;
+        let lastEditedDateIndex = 0; 
+        let lastAlertTime = ""; 
+        let isUrgentDisplay = false;
+        let currentEditingSetId = null;
+        let editingSchedIndex = null; 
+
+        /* =========================================
+           Custom Dialog UI
+           ========================================= */
+        const showDialog = ({ type, message, defaultValue = "", okText = "OK", cancelText = "キャンセル", onOk, onCancel }) => {
+            const overlay = document.getElementById('dialog-overlay');
+            const msgEl = document.getElementById('dialog-message');
+            const inputEl = document.getElementById('dialog-input');
+            const btnOk = document.getElementById('dialog-btn-ok');
+            const btnCancel = document.getElementById('dialog-btn-cancel');
+            
+            if(!overlay || !msgEl || !inputEl || !btnOk || !btnCancel) return;
+
+            msgEl.textContent = message;
+            btnOk.textContent = okText;
+            btnCancel.textContent = cancelText;
+
+            inputEl.onkeydown = null;
+
+            if (type === 'prompt') {
+                inputEl.style.display = 'block';
+                inputEl.value = defaultValue;
+                inputEl.onkeydown = (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); btnOk.click(); }
+                };
+            } else {
+                inputEl.style.display = 'none';
+                inputEl.value = "";
+            }
+
+            if (type === 'alert') {
+                btnCancel.style.display = 'none';
+            } else {
+                btnCancel.style.display = 'block';
+            }
+
+            overlay.style.display = 'flex';
+
+            if (type === 'prompt') {
+                setTimeout(() => inputEl.focus(), 100);
+            }
+
+            const cleanup = () => {
+                overlay.style.display = 'none';
+                btnOk.onclick = null;
+                btnCancel.onclick = null;
+            };
+
+            btnOk.onclick = () => {
+                const val = inputEl.value;
+                cleanup();
+                if (onOk) onOk(type === 'prompt' ? val : true);
+            };
+
+            btnCancel.onclick = () => {
+                cleanup();
+                if (onCancel) onCancel();
+            };
+        };
+
+        const customAlert = (message) => { showDialog({ type: 'alert', message }); };
+        const customConfirm = (message, onOk) => { showDialog({ type: 'confirm', message, onOk }); };
+        const customPrompt = (message, defaultValue, onOk) => { showDialog({ type: 'prompt', message, defaultValue, onOk }); };
+
+        /* =========================================
+           2. Sound Logic
+           ========================================= */
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        const playSound = (type) => {
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+                switch (type) {
+                    case 'chime': playSchoolChime(); break;
+                    case 'notify': playNotificationSound(); break;
+                    case 'sparkle': playSparkle(); break;
+                    case 'alarm': playAlarm(); break;
+                    case 'gong': playGong(); break;
+                }
+            } catch(e) { console.error("Audio playback error:", e); }
+        };
+
+        const playTone = (freq, start, dur, type = "sine", vol = 0.2) => {
+            try {
+                const osc = audioCtx.createOscillator(); 
+                const gain = audioCtx.createGain();
+                osc.type = type; osc.frequency.value = freq; 
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(start); gain.gain.setValueAtTime(vol, start);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + dur); 
+                osc.stop(start + dur);
+            } catch(e){}
+        };
+
+        const playSchoolChime = () => {
+            const now = audioCtx.currentTime;
+            playTone(698, now, 0.6); playTone(440, now+0.7, 0.6); playTone(392, now+1.4, 0.6); playTone(261, now+2.1, 1.2);
+            playTone(261, now+3.5, 0.6); playTone(392, now+4.2, 0.6); playTone(440, now+4.9, 0.6); playTone(698, now+5.6, 1.2);
+        };
+        const playNotificationSound = () => { const now = audioCtx.currentTime; playTone(880, now, 0.1); playTone(1760, now+0.1, 0.4); };
+        const playSparkle = () => { const now = audioCtx.currentTime; [523,659,783,1046].forEach((f,i)=>playTone(f,now+i*0.08,0.3,"sine",0.1)); };
+        const playAlarm = () => { const now = audioCtx.currentTime; for(let i=0;i<3;i++) playTone(880, now+i*0.2, 0.1, "square", 0.1); };
+        const playGong = () => { const now = audioCtx.currentTime; playTone(330,now,2.0,"sine",0.3); playTone(165,now,2.5,"triangle",0.2); };
+        
+        // Ranking Special Sounds
+        const playFanfare = () => {
+            try {
+                const now = audioCtx.currentTime;
+                // C - E - G - C Arpeggio + Chord
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    playTone(freq, now + i*0.1, 0.15, "triangle", 0.15);
+                });
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq) => {
+                    playTone(freq, now + 0.4, 0.8, "square", 0.15);
+                });
+            } catch(e){}
+        };
+        
+        const playTapSound = () => {
+            try {
+                playTone(880, audioCtx.currentTime, 0.1, "sine", 0.1);
+            } catch(e){}
+        };
+
+        window.previewSchedSound = () => { const type = document.getElementById('sched-sound').value; if(type !== 'none') playSound(type); };
+
+        /* =========================================
+           3. Core Business Logic (Dates/Data)
+           ========================================= */
+        const formatDateKey = (date) => `${date.getFullYear()}-${('0'+(date.getMonth()+1)).slice(-2)}-${('0'+date.getDate()).slice(-2)}`;
+        const formatDisplayDate = (d) => `${d.getMonth()+1}月${d.getDate()}日(${["日","月","火","水","木","金","土"][d.getDay()]})`;
+        
+        const applyConfig = () => {
+            if(!appState.config) appState.config = { fontScaleHw: 1.0, fontScaleMemo: 1.0, fontScaleSched: 1.0, timelineStart: "08:00", dbOffset: 115, dbSensitivity: 1.0 };
+            if(!appState.config.timelineStart) appState.config.timelineStart = "08:00";
+            if(appState.config.dbOffset === undefined) appState.config.dbOffset = 115;
+            if(appState.config.dbSensitivity === undefined) appState.config.dbSensitivity = 1.0;
+
+            document.documentElement.style.setProperty('--scale-sched', appState.config.fontScaleSched);
+            document.documentElement.style.setProperty('--scale-hw', appState.config.fontScaleHw);
+            document.documentElement.style.setProperty('--scale-memo', appState.config.fontScaleMemo);
+            
+            const elScaleSched = document.getElementById('scale-sched');
+            const elScaleHw = document.getElementById('scale-hw');
+            const elScaleMemo = document.getElementById('scale-memo');
+            const elTlStart = document.getElementById('config-timeline-start');
+
+            if(elScaleSched) elScaleSched.value = appState.config.fontScaleSched;
+            if(elScaleHw) elScaleHw.value = appState.config.fontScaleHw;
+            if(elScaleMemo) elScaleMemo.value = appState.config.fontScaleMemo;
+            if(elTlStart) elTlStart.value = appState.config.timelineStart;
+            
+            const labelScaleSched = document.getElementById('label-scale-sched');
+            const labelScaleHw = document.getElementById('label-scale-hw');
+            const labelScaleMemo = document.getElementById('label-scale-memo');
+
+            if(labelScaleSched) labelScaleSched.textContent = Math.round(appState.config.fontScaleSched * 100) + "%";
+            if(labelScaleHw) labelScaleHw.textContent = Math.round(appState.config.fontScaleHw * 100) + "%";
+            if(labelScaleMemo) labelScaleMemo.textContent = Math.round(appState.config.fontScaleMemo * 100) + "%";
+
+            // DB Meter Calibration sync
+            const sliderOffset = document.getElementById('slider-db-offset');
+            const sliderSens = document.getElementById('slider-db-sens');
+            const valOffset = document.getElementById('val-db-offset');
+            const valSens = document.getElementById('val-db-sens');
+
+            if(sliderOffset) sliderOffset.value = appState.config.dbOffset;
+            if(sliderSens) sliderSens.value = appState.config.dbSensitivity;
+            if(valOffset) valOffset.textContent = appState.config.dbOffset;
+            if(valSens) valSens.textContent = appState.config.dbSensitivity.toFixed(2) + "x";
+        };
+
+        const loadData = () => {
+            const stored = localStorage.getItem('classDashboardPro_v24');
+            if (stored) {
+                try {
+                    const loaded = JSON.parse(stored);
+                    if (loaded.freeBoardContent !== undefined) delete loaded.freeBoardContent;
+                    if (loaded.freeBoardCanvas !== undefined) delete loaded.freeBoardCanvas;
+                    appState = { ...appState, ...loaded };
+                } catch(e) { console.error("Data load error", e); }
+            }
+
+            // ⚠️ 堅牢化: データ構造の完全保証 (Sanitize)
+            if (!appState.dailyLogs) appState.dailyLogs = {};
+            if (!appState.masterSchedule) appState.masterSchedule = {};
+            if (!appState.masterDismissal) appState.masterDismissal = {};
+            if (!appState.customHolidays || !Array.isArray(appState.customHolidays)) appState.customHolidays = [];
+            if (!appState.subjects || !Array.isArray(appState.subjects)) appState.subjects = [...DEFAULT_SUBJECTS];
+            if (!appState.homeworkTypes || !Array.isArray(appState.homeworkTypes)) appState.homeworkTypes = [...DEFAULT_HOMEWORK_TYPES];
+            if (!appState.messageSets || Object.keys(appState.messageSets).length === 0) {
+                appState.messageSets = { "default": { id: "default", name: "通常日課", loopMessages: [], scheduledMessages: [] } };
+            }
+            if (!appState.scheduledTemplates) appState.scheduledTemplates = [];
+            
+            // ランキング設定の初期化と互換性処理
+            if (!appState.rankingSettings) {
+                appState.rankingSettings = { students: Array.from({length: 30}, (_, i) => `${i+1}番`), startTime: "15:00", timeFormat: "passed" };
+            } else if (!appState.rankingSettings.timeFormat) {
+                appState.rankingSettings.timeFormat = "passed";
+            }
+            if (!appState.rankingData) appState.rankingData = [];
+
+            // ⚠️ 堅牢化: ストレージ肥大化を防ぐため、30日以上前のログをパージ(削除)
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+            const purgeKey = formatDateKey(thirtyDaysAgo);
+            Object.keys(appState.dailyLogs).forEach(key => {
+                if (key < purgeKey) {
+                    delete appState.dailyLogs[key];
+                }
+            });
+
+            applyConfig();
+            if (appState.layoutMode === 'free') appState.layoutMode = 'dual';
+            applyLayoutMode();
+        };
+
+        const saveData = () => { 
+            try {
+                localStorage.setItem('classDashboardPro_v24', JSON.stringify(appState)); 
+            } catch (e) {
+                console.error("Storage save failed:", e);
+                showToast("保存に失敗しました。容量オーバーの可能性があります。", "error");
+            }
+        };
+
+        const showToast = (msg, type = "normal") => {
+            const x = document.getElementById("toast"); 
+            if(!x) return;
+            x.textContent = msg; 
+            x.className = "show";
+            if (type === "error") x.classList.add("error");
+            setTimeout(() => { x.className = ""; }, 3000);
+        };
+
+        const calculateSchoolDates = () => {
+            calculatedDates = []; 
+            let checkDate = new Date(); 
+            calculatedDates.push(new Date(checkDate)); 
+            checkDate.setDate(checkDate.getDate() + 1);
+            
+            // ⚠️ 堅牢化: 無限ループ防止 (最大60日先まで探索)
+            let iterations = 0;
+            while (calculatedDates.length < 3 && iterations < 60) {
+                const dateStr = formatDateKey(checkDate); 
+                const dayOfWeek = checkDate.getDay();
+                if (!(dayOfWeek === 0 || dayOfWeek === 6 || NATIONAL_HOLIDAYS.includes(dateStr) || appState.customHolidays.includes(dateStr))) {
+                    calculatedDates.push(new Date(checkDate));
+                }
+                checkDate.setDate(checkDate.getDate() + 1); 
+                iterations++;
+            }
+
+            // 万が一60日探索しても3日分見つからなかった場合はダミーの日付を入れる（クラッシュ防止）
+            while (calculatedDates.length < 3) {
+                calculatedDates.push(new Date(checkDate));
+                checkDate.setDate(checkDate.getDate() + 1);
+            }
+        };
+
+        const getDataForDate = (dateObj) => {
+            // ⚠️ 堅牢化: フォールバック
+            if (!dateObj) dateObj = new Date();
+            
+            const key = formatDateKey(dateObj); 
+            const dayOfWeek = dateObj.getDay();
+            
+            let data = appState.dailyLogs[key];
+            if (!data) {
+                data = {
+                    schedule: (appState.masterSchedule[dayOfWeek] || Array(6).fill("無し")).map(s => ({ val: s, custom: "" })),
+                    homework: [], memo: "", dismissal: appState.masterDismissal[dayOfWeek] || ""
+                };
+            }
+
+            // ⚠️ 堅牢化: データ欠損対策（破損したデータが入っていてもクラッシュさせない）
+            if (!data.schedule || !Array.isArray(data.schedule)) data.schedule = Array(6).fill({ val: "無し", custom: "" });
+            if (!data.homework || !Array.isArray(data.homework)) data.homework = [];
+            if (data.memo === undefined) data.memo = "";
+            if (data.dismissal === undefined) data.dismissal = "";
+
+            return data;
+        };
+
+        /* =========================================
+           4. dB Meter Logic
+           ========================================= */
+        let micStream = null;
+        let analyser = null;
+        let meterDataArray = null;
+        let meterRafId = null;
+        let maxDbValue = 0;
+        let isMicActive = false;
+        let smoothedDb = 30; 
+
+        window.initMic = async () => {
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                
+                if (audioCtx.state === 'suspended') {
+                    await audioCtx.resume();
+                }
+                
+                const source = audioCtx.createMediaStreamSource(micStream);
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 2048; 
+                source.connect(analyser);
+                
+                const bufferLength = analyser.fftSize; 
+                meterDataArray = new Float32Array(bufferLength); 
+                
+                isMicActive = true;
+                document.getElementById('meter-start-screen').style.display = 'none';
+                document.getElementById('meter-active-screen').style.display = 'flex';
+                document.getElementById('meter-calib-btn').style.display = 'flex';
+                
+                updateMeter();
+                showToast("マイクを接続しました");
+            } catch (err) {
+                console.error("Mic access denied or error:", err);
+                showToast("マイクへのアクセスが拒否されたか、エラーが発生しました。", "error");
+            }
+        };
+
+        const updateMeter = () => {
+            if (!isMicActive) return;
+            meterRafId = requestAnimationFrame(updateMeter);
+            
+            analyser.getFloatTimeDomainData(meterDataArray); 
+            
+            let sum = 0;
+            for (let i = 0; i < meterDataArray.length; i++) {
+                sum += meterDataArray[i] * meterDataArray[i];
+            }
+            const rms = Math.sqrt(sum / meterDataArray.length);
+            
+            let currentDb = 30; 
+            if (rms > 0.00001) {
+                let dbFS = 20 * Math.log10(rms);
+                currentDb = (dbFS + appState.config.dbOffset) * appState.config.dbSensitivity; 
+            }
+            
+            currentDb = Math.max(30, Math.min(120, currentDb));
+            smoothedDb = smoothedDb * 0.85 + currentDb * 0.15;
+
+            const dbValue = Math.round(smoothedDb);
+            
+            if (dbValue > maxDbValue) {
+                maxDbValue = dbValue;
+                const maxEl = document.getElementById('max-db');
+                if(maxEl) maxEl.textContent = maxDbValue;
+            }
+            
+            const currentDbEl = document.getElementById('current-db');
+            if(currentDbEl) currentDbEl.textContent = dbValue;
+            
+            const barFill = document.getElementById('db-bar-fill');
+            if(barFill) {
+                const percent = Math.max(0, Math.min(100, ((dbValue - 40) / 60) * 100)); 
+                barFill.style.width = `${percent}%`;
+                
+                if (dbValue >= 85) {
+                    currentDbEl.style.color = "var(--danger)";
+                    barFill.style.backgroundColor = "var(--danger)";
+                } else if (dbValue >= 70) {
+                    currentDbEl.style.color = "var(--warning)";
+                    barFill.style.backgroundColor = "var(--warning)";
+                } else {
+                    currentDbEl.style.color = "var(--text-primary)";
+                    barFill.style.backgroundColor = "var(--success)";
+                }
+            }
+        };
+
+        window.resetMaxDb = () => {
+            maxDbValue = 0;
+            const maxEl = document.getElementById('max-db');
+            if(maxEl) maxEl.textContent = "--";
+        };
+        
+        // Calibration UI Logic
+        window.toggleCalibrationPanel = () => {
+            const panel = document.getElementById('meter-calib-panel');
+            if(!panel) return;
+            panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+        };
+
+        document.getElementById('slider-db-offset')?.addEventListener('input', (e) => {
+            appState.config.dbOffset = parseFloat(e.target.value);
+            document.getElementById('val-db-offset').textContent = appState.config.dbOffset;
+            saveData();
+        });
+
+        document.getElementById('slider-db-sens')?.addEventListener('input', (e) => {
+            appState.config.dbSensitivity = parseFloat(e.target.value);
+            document.getElementById('val-db-sens').textContent = appState.config.dbSensitivity.toFixed(2) + "x";
+            saveData();
+        });
+
+
+        /* =========================================
+           5. Layout & UI Logic
+           ========================================= */
+        window.switchLayout = (mode) => {
+            appState.layoutMode = mode;
+            saveData();
+            applyLayoutMode();
+            showToast(mode === 'dual' ? "2画面モード" : mode === 'timeline' ? "タイムライン" : mode === 'ranking' ? "ランキングモード" : "dBメーター");
+        };
+
+        const applyLayoutMode = () => {
+            const dualBtn = document.getElementById('layout-dual');
+            const rankingBtn = document.getElementById('layout-ranking');
+            const meterBtn = document.getElementById('layout-meter');
+            const timeBtn = document.getElementById('layout-timeline');
+            
+            const viewNext = document.getElementById('view-next-day');
+            const viewMeter = document.getElementById('view-meter');
+            const viewTimeline = document.getElementById('view-timeline');
+            const viewTodayNormal = document.getElementById('view-today-normal');
+            const viewTodayRanking = document.getElementById('view-today-ranking');
+
+            [dualBtn, rankingBtn, meterBtn, timeBtn].forEach(b => b && b.classList.remove('active'));
+            [viewNext, viewMeter, viewTimeline, viewTodayNormal, viewTodayRanking].forEach(v => v && v.classList.remove('active'));
+
+            if (appState.layoutMode === 'meter') {
+                if(meterBtn) meterBtn.classList.add('active');
+                if(viewTodayNormal) viewTodayNormal.classList.add('active');
+                if(viewMeter) viewMeter.classList.add('active');
+                if (isMicActive && !meterRafId) updateMeter();
+            } else if (appState.layoutMode === 'timeline') {
+                if(timeBtn) timeBtn.classList.add('active');
+                if(viewTodayNormal) viewTodayNormal.classList.add('active');
+                if(viewTimeline) viewTimeline.classList.add('active');
+                updateTimeline();
+                if (meterRafId) { cancelAnimationFrame(meterRafId); meterRafId = null; }
+            } else if (appState.layoutMode === 'ranking') {
+                if(rankingBtn) rankingBtn.classList.add('active');
+                if(viewTodayRanking) viewTodayRanking.classList.add('active');
+                if(viewNext) viewNext.classList.add('active');
+                renderRankingView();
+                if (meterRafId) { cancelAnimationFrame(meterRafId); meterRafId = null; }
+            } else {
+                if(dualBtn) dualBtn.classList.add('active');
+                if(viewTodayNormal) viewTodayNormal.classList.add('active');
+                if(viewNext) viewNext.classList.add('active');
+                if (meterRafId) { cancelAnimationFrame(meterRafId); meterRafId = null; }
+            }
+        };
+
+        window.toggleGentleMode = () => {
+            document.body.classList.toggle('mode-gentle');
+            const btn = document.getElementById('gentle-btn');
+            if(btn) btn.classList.toggle('active-mode');
+            showToast(document.body.classList.contains('mode-gentle') ? "低コントラストモード" : "通常モード");
+        };
+
+        /* =========================================
+           6. Timeline Display Logic
+           ========================================= */
+        const updateTimeline = () => {
+            if (appState.layoutMode !== 'timeline') return;
+
+            const now = new Date();
+            const nowMins = now.getHours() * 60 + now.getMinutes();
+            const startParts = appState.config.timelineStart.split(':');
+            const startMins = parseInt(startParts[0]) * 60 + parseInt(startParts[1]);
+
+            const todayData = getDataForDate(calculatedDates[0]);
+            let endMins = 15 * 60 + 30; // Default
+            if (todayData.dismissal && todayData.dismissal !== "--:--") {
+                const endParts = todayData.dismissal.split(':');
+                endMins = parseInt(endParts[0]) * 60 + parseInt(endParts[1]);
+            }
+
+            const totalDuration = endMins - startMins;
+            let elapsed = nowMins - startMins;
+            
+            if (elapsed < 0) elapsed = 0;
+            if (elapsed > totalDuration) elapsed = totalDuration;
+
+            const percent = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 100;
+
+            const tlStart = document.getElementById('tl-start');
+            const tlEnd = document.getElementById('tl-end');
+            const tlFill = document.getElementById('tl-fill');
+            
+            if(tlStart) tlStart.textContent = appState.config.timelineStart;
+            if(tlEnd) tlEnd.textContent = todayData.dismissal || "--:--";
+            if(tlFill) tlFill.style.width = `${percent}%`;
+        };
+
+        /* =========================================
+           7. Ticker & Scheduled Messages
+           ========================================= */
+        const getCurrentMessageSet = () => {
+            const today = new Date().getDay();
+            const setId = appState.weeklySetAssign[today];
+            return (setId && appState.messageSets[setId]) ? appState.messageSets[setId] : appState.messageSets["default"];
+        };
+
+        const startTicker = () => {
+            if (isUrgentDisplay) return;
+            const container = document.getElementById('ticker-container');
+            const display = document.getElementById('ticker-display');
+            if(!container || !display) return;
+
+            display.classList.remove('scrolling'); void display.offsetWidth;
+            
+            const currentSet = getCurrentMessageSet();
+            const loopMsgs = currentSet.loopMessages || [];
+            if (loopMsgs.length === 0) { display.textContent = ""; return; }
+            
+            currentTickerIndex = currentTickerIndex % loopMsgs.length;
+            display.textContent = loopMsgs[currentTickerIndex];
+            display.style.color = "var(--ticker-white)";
+            
+            const duration = (container.offsetWidth + display.offsetWidth) / 100; 
+            display.style.animationDuration = `${duration}s`;
+            display.classList.add('scrolling');
+            
+            display.onanimationiteration = () => {
+                if (isUrgentDisplay) return;
+                display.classList.remove('scrolling'); void display.offsetWidth;
+                currentTickerIndex = (currentTickerIndex + 1) % loopMsgs.length;
+                display.textContent = loopMsgs[currentTickerIndex];
+                const newDur = (container.offsetWidth + display.offsetWidth) / 100;
+                display.style.animationDuration = `${newDur}s`;
+                display.classList.add('scrolling');
+            };
+        };
+
+        const triggerUrgentMessage = (text, soundType, colorKey) => {
+            isUrgentDisplay = true;
+            const container = document.getElementById('ticker-container');
+            const display = document.getElementById('ticker-display');
+            if(!container || !display) return;
+
+            display.classList.remove('scrolling'); void display.offsetWidth;
+            display.textContent = text;
+            
+            let colorVar = "var(--ticker-yellow)";
+            if (colorKey === 'blue') colorVar = "var(--ticker-blue)";
+            if (colorKey === 'red') colorVar = "var(--ticker-red)";
+            if (colorKey === 'white') colorVar = "var(--ticker-white)";
+            display.style.color = colorVar; 
+            
+            const duration = (container.offsetWidth + display.offsetWidth) / 80;
+            display.style.animationDuration = `${duration}s`;
+            display.classList.add('scrolling');
+
+            display.onanimationiteration = () => {
+                display.classList.remove('scrolling'); void display.offsetWidth;
+                display.style.animationDuration = `${duration}s`;
+                display.classList.add('scrolling');
+            };
+        };
+
+        const updateClock = () => {
+            const now = new Date();
+            const timeStr = `${('0'+now.getHours()).slice(-2)}:${('0'+now.getMinutes()).slice(-2)}`;
+            const clockEl = document.getElementById('clock');
+            if(clockEl) clockEl.textContent = timeStr;
+
+            updateTimeline();
+
+            const currentSet = getCurrentMessageSet();
+            const schedMsgs = currentSet.scheduledMessages || [];
+            const activeMsg = schedMsgs.find(item => item.start <= timeStr && timeStr < item.end);
+
+            if (activeMsg) {
+                if (lastAlertTime !== activeMsg.start + "_" + activeMsg.text) {
+                    if (activeMsg.sound && activeMsg.sound !== 'none') playSound(activeMsg.sound);
+                    lastAlertTime = activeMsg.start + "_" + activeMsg.text;
+                }
+                const display = document.getElementById('ticker-display');
+                if (!isUrgentDisplay || (display && display.textContent.indexOf(activeMsg.text) === -1)) {
+                    triggerUrgentMessage(activeMsg.text, null, activeMsg.color);
+                }
+            } else {
+                if (isUrgentDisplay) { isUrgentDisplay = false; lastAlertTime = ""; startTicker(); }
+            }
+        };
+
+        const renderMainView = () => {
+            calculateSchoolDates();
+            
+            // Today Normal
+            const todayObj = calculatedDates[0];
+            const todayData = getDataForDate(todayObj);
+            const dateTodayEl = document.getElementById('date-today');
+            if(dateTodayEl) dateTodayEl.textContent = formatDisplayDate(todayObj);
+            renderScheduleList('schedule-today', todayData.schedule);
+            const dismissalTodayEl = document.getElementById('dismissal-today');
+            if(dismissalTodayEl) dismissalTodayEl.textContent = todayData.dismissal || "--:--";
+            renderHomeworkList('homework-today', todayData.homework);
+            const memoTodayEl = document.getElementById('memo-today');
+            if(memoTodayEl) memoTodayEl.textContent = todayData.memo;
+
+            // Next Day
+            const nextObj = calculatedDates[1];
+            const nextData = getDataForDate(nextObj);
+            const dateNextEl = document.getElementById('date-next');
+            if(dateNextEl) dateNextEl.textContent = formatDisplayDate(nextObj);
+            renderScheduleList('schedule-next', nextData.schedule);
+            const dismissalNextEl = document.getElementById('dismissal-next');
+            if(dismissalNextEl) dismissalNextEl.textContent = nextData.dismissal || "--:--";
+            renderHomeworkList('homework-next', nextData.homework);
+            const memoNextEl = document.getElementById('memo-next');
+            if(memoNextEl) memoNextEl.textContent = nextData.memo;
+            
+            updateTimeline();
+            
+            if(appState.layoutMode === 'ranking') {
+                renderRankingView();
+            }
+        };
+
+        const renderScheduleList = (id, data) => {
+            const el = document.getElementById(id);
+            if(!el) return;
+            if(!Array.isArray(data)) { el.innerHTML = ""; return; }
+
+            el.innerHTML = data.map((item, i) => {
+                if(!item) return "";
+                let display = item.val === "その他" ? item.custom : item.val; 
+                if (item.val === "無し") return ""; 
+                return `<div class="period-row"><div class="period-num">${i+1}</div><div class="period-subject">${display || ""}</div></div>`;
+            }).join('');
+        };
+
+        const renderHomeworkList = (id, data) => {
+            const container = document.getElementById(id);
+            if(!container) return;
+            if(!data || !Array.isArray(data) || data.length === 0) { 
+                container.innerHTML = "<li style='color:var(--text-muted); list-style:none;'>なし</li>"; 
+                return; 
+            }
+            container.innerHTML = data.map(item => {
+                if(!item) return "";
+                let name = item.type === "その他" ? item.custom : item.type;
+                const fullText = `${name || ""} ${item.page || ""}`.trim();
+                let sizeClass = fullText.length > 8 ? (fullText.length > 15 ? "hw-size-s" : "hw-size-m") : "hw-size-l";
+                return `<li><span class="hw-text ${sizeClass}">${fullText}</span></li>`;
+            }).join('');
+        };
+
+        /* =========================================
+           8. Ranking Logic
+           ========================================= */
+        const formatRankingTime = (timestamp, fallbackTimeText) => {
+            if (!timestamp) return fallbackTimeText || "--:--";
+
+            if (appState.rankingSettings.timeFormat === 'clock') {
+                // タップした時刻表示モード
+                const d = new Date(timestamp);
+                return `${('0'+d.getHours()).slice(-2)}:${('0'+d.getMinutes()).slice(-2)}:${('0'+d.getSeconds()).slice(-2)}`;
+            } else {
+                // 経過時間 (◯分◯秒)表示モード
+                const startStr = appState.rankingSettings.startTime || "15:00";
+                const [h, m] = startStr.split(':').map(Number);
+                
+                // バグ対策: 設定時刻の基準日をタップされた日に合わせることで日跨ぎバグを防ぐ
+                const tapDate = new Date(timestamp);
+                const startTimeObj = new Date(tapDate.getFullYear(), tapDate.getMonth(), tapDate.getDate(), h, m, 0, 0);
+                
+                let diff = timestamp - startTimeObj.getTime();
+                let isEarly = diff < 0;
+                let absDiff = Math.abs(diff);
+
+                const totalSeconds = Math.floor(absDiff / 1000);
+                const mins = Math.floor(totalSeconds / 60);
+                const secs = totalSeconds % 60;
+                
+                let timeStr = `${mins}分${('0'+secs).slice(-2)}秒`;
+                return isEarly ? `-${timeStr}` : timeStr;
+            }
+        };
+
+        const renderRankingView = () => {
+            try {
+                const resultsContainer = document.getElementById('ranking-results');
+                const studentsContainer = document.getElementById('ranking-students');
+                
+                if(!resultsContainer || !studentsContainer) return;
+
+                // Results (Grid)
+                resultsContainer.innerHTML = appState.rankingData.map(r => {
+                    let rankClass = '';
+                    let crown = '';
+                    
+                    // 階層（Tier）ごとのクラス付与
+                    if (r.rank === 1) { rankClass = 'rank-1 rank-tier-1'; crown = '👑 '; }
+                    else if (r.rank === 2) { rankClass = 'rank-2 rank-tier-1'; }
+                    else if (r.rank === 3) { rankClass = 'rank-3 rank-tier-1'; }
+                    else if (r.rank >= 4 && r.rank <= 6) { rankClass = 'rank-tier-2'; }
+                    else if (r.rank >= 7 && r.rank <= 9) { rankClass = 'rank-tier-3'; }
+                    else if (r.rank >= 10 && r.rank <= 12) { rankClass = 'rank-tier-4'; }
+                    else if (r.rank >= 13 && r.rank <= 15) { rankClass = 'rank-tier-5'; }
+
+                    let timeDisplay = formatRankingTime(r.timestamp, r.timeText);
+
+                    return `<div class="rank-item ${rankClass}">
+                        <div class="rank-item-header">
+                            <span class="rank-number">${r.rank}</span>
+                            <span class="rank-name">${crown}${r.name}</span>
+                        </div>
+                        <span class="rank-time">${timeDisplay}</span>
+                    </div>`;
+                }).join('');
+                
+                // 下にスクロール（Gridレイアウトにより上から詰まるので自然に見える）
+                resultsContainer.scrollTop = resultsContainer.scrollHeight;
+
+                // Students
+                const students = appState.rankingSettings.students || [];
+                studentsContainer.innerHTML = '';
+                students.forEach(name => {
+                    if(!name.trim()) return;
+                    const btn = document.createElement('div');
+                    const isTapped = appState.rankingData.some(r => r.name === name);
+                    btn.className = `student-btn ${isTapped ? 'tapped' : ''}`;
+                    btn.textContent = name;
+                    
+                    // 堅牢化: ゴーストクリック防止
+                    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+                    btn.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+
+                    let pressTimer = null;
+                    let isDragging = false;
+                    let startX = 0;
+                    let startY = 0;
+
+                    const clearPressTimer = () => {
+                        if (pressTimer) {
+                            clearTimeout(pressTimer);
+                            pressTimer = null;
+                        }
+                    };
+
+                    const startPress = (e) => {
+                        // 左クリックまたはタッチのみ
+                        if (e.type === 'mousedown' && e.button !== 0) return;
+                        
+                        isDragging = false;
+                        const point = e.touches ? e.touches[0] : e;
+                        startX = point.clientX;
+                        startY = point.clientY;
+
+                        clearPressTimer();
+                        
+                        pressTimer = setTimeout(() => {
+                            pressTimer = null;
+                            if (!isDragging && appState.rankingData.some(r => r.name === name)) {
+                                cancelStudentTap(name);
+                                showToast(`${name} をキャンセルしました`);
+                                if(navigator.vibrate) navigator.vibrate(100);
+                            }
+                        }, 600); // 600msで長押し（キャンセル）と判定
+                    };
+
+                    const endPress = (e) => {
+                        if (pressTimer) {
+                            // 長押し完了前に指が離れた -> タップ（追加）と判定
+                            clearPressTimer();
+                            if (!isDragging) {
+                                // 堅牢化: 連打・同時タッチによる重複実行をハードブロック
+                                if (btn.classList.contains('tapped')) return; 
+                                if (!appState.rankingData.some(r => r.name === name)) {
+                                    btn.classList.add('tapped'); // 即座にUIをロック
+                                    handleStudentTap(name);
+                                }
+                            }
+                        }
+                    };
+
+                    const movePress = (e) => {
+                        if (!pressTimer && !isDragging) return;
+                        const point = e.touches ? e.touches[0] : e;
+                        const moveX = Math.abs(point.clientX - startX);
+                        const moveY = Math.abs(point.clientY - startY);
+                        // 指が10px以上動いたらスクロール等とみなし、誤爆を防ぐためタイマーをキャンセル
+                        if (moveX > 10 || moveY > 10) {
+                            isDragging = true;
+                            clearPressTimer();
+                        }
+                    };
+
+                    // イベント登録
+                    btn.addEventListener('mousedown', startPress);
+                    btn.addEventListener('mouseup', endPress);
+                    btn.addEventListener('mouseleave', clearPressTimer);
+                    btn.addEventListener('mousemove', movePress);
+
+                    btn.addEventListener('touchstart', startPress, { passive: true });
+                    btn.addEventListener('touchend', endPress);
+                    btn.addEventListener('touchcancel', clearPressTimer);
+                    btn.addEventListener('touchmove', movePress, { passive: true });
+
+                    studentsContainer.appendChild(btn);
+                });
+            } catch (e) {
+                console.error("Error in renderRankingView:", e);
+            }
+        };
+
+        window.handleStudentTap = (name) => {
+            try {
+                // 最終防壁: すでにデータ内に存在していれば絶対に登録しない
+                if(appState.rankingData.some(r => r.name === name)) return; 
+
+                // 絶対時間（ミリ秒）で記録する
+                const timestamp = new Date().getTime();
+                const rank = appState.rankingData.length + 1;
+
+                appState.rankingData.push({ name, timestamp, rank });
+                
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(e => console.warn("Audio Context resume blocked", e));
+                }
+                
+                if (rank <= 3) { // 1〜3位のみファンファーレ
+                    playFanfare();
+                } else {
+                    playTapSound();
+                }
+
+                renderRankingView();
+                saveData();
+            } catch (e) {
+                console.error("Error in handleStudentTap:", e);
+                showToast("記録中にエラーが発生しました", "error");
+            }
+        };
+
+        window.cancelStudentTap = (name) => {
+            try {
+                appState.rankingData = appState.rankingData.filter(r => r.name !== name);
+                // 順位の再計算
+                appState.rankingData.forEach((r, i) => {
+                    r.rank = i + 1;
+                });
+                renderRankingView();
+                saveData();
+            } catch (e) {
+                console.error("Error in cancelStudentTap:", e);
+                showToast("キャンセル中にエラーが発生しました", "error");
+            }
+        };
+
+        window.resetRanking = () => {
+            customConfirm("本日のランキングをリセットしますか？", () => {
+                appState.rankingData = [];
+                renderRankingView();
+                saveData();
+            });
+        };
+
+        window.saveRankingSettings = () => {
+            const startEl = document.getElementById('ranking-start-time');
+            const studentsEl = document.getElementById('ranking-students-input');
+            const formatChecked = document.querySelector('input[name="ranking-time-format"]:checked');
+            
+            appState.rankingSettings.startTime = startEl.value || "15:00";
+            appState.rankingSettings.students = studentsEl.value.split('\n').map(s => s.trim()).filter(s => s !== "");
+            if (formatChecked) {
+                appState.rankingSettings.timeFormat = formatChecked.value;
+            }
+            
+            saveData();
+            showToast("ランキング設定を保存しました");
+            if(appState.layoutMode === 'ranking') renderRankingView();
+        };
+
+        /* =========================================
+           9. UI Controllers (Modals & Forms)
+           ========================================= */
+        const loadEditForm = () => {
+            try {
+                const targetIndex = parseInt(Array.from(document.getElementsByName('edit-target')).find(r => r.checked)?.value || "0");
+                lastEditedDateIndex = targetIndex;
+                const targetDate = calculatedDates[targetIndex];
+                if(!targetDate) return;
+
+                const data = getDataForDate(targetDate);
+                const dateDisplayEl = document.getElementById('edit-date-display');
+                if(dateDisplayEl) dateDisplayEl.textContent = formatDisplayDate(targetDate);
+                
+                const schedContainer = document.getElementById('daily-schedule-inputs'); 
+                if(schedContainer) {
+                    schedContainer.innerHTML = "";
+                    const col1 = document.createElement('div'); col1.className='sched-col'; 
+                    const col2 = document.createElement('div'); col2.className='sched-col';
+                    
+                    data.schedule.forEach((s, i) => {
+                        let options = appState.subjects.map(sub => `<option value="${sub}" ${sub === s.val ? 'selected' : ''}>${sub}</option>`).join('');
+                        const html = `<div class="form-row"><span class="period-num">${i+1}</span><select id="daily-sub-${i}" class="subject-select" onchange="toggleSubjectCustom(this)">${options}</select><input type="text" class="subject-input-custom" value="${s.custom || ''}" style="display:${s.val === 'その他' ? 'block' : 'none'}"></div>`;
+                        if(i<3) col1.innerHTML += html; else col2.innerHTML += html;
+                    });
+                    schedContainer.append(col1, col2);
+                }
+
+                const hwContainer = document.getElementById('daily-homework-container'); 
+                if(hwContainer) {
+                    hwContainer.innerHTML = "";
+                    data.homework.forEach(hw => hwContainer.appendChild(createHomeworkRow(hw.type, hw.page, hw.custom)));
+                    if (data.homework.length === 0 && appState.homeworkTypes.length > 0) {
+                        hwContainer.appendChild(createHomeworkRow(appState.homeworkTypes[0].name, "", ""));
+                    }
+                }
+
+                const memoEl = document.getElementById('daily-memo');
+                const dismissalEl = document.getElementById('daily-dismissal');
+                if(memoEl) memoEl.value = data.memo || "";
+                if(dismissalEl) dismissalEl.value = data.dismissal || "";
+                
+                attachAutoSaveListeners();
+            } catch(e) { console.error("loadEditForm Error:", e); }
+        };
+
+        const createHomeworkRow = (typeVal, pageVal, customVal) => {
+            let options = appState.homeworkTypes.map(t => `<option value="${t.name}" ${t.name === typeVal ? 'selected' : ''}>${t.name}</option>`).join('');
+            const div = document.createElement('div'); div.className = 'homework-row';
+            div.innerHTML = `<select class="hw-select" onchange="handleHwTypeChange(this)">${options}</select><input type="text" class="hw-custom" value="${customVal || ''}" style="display:${typeVal==='その他'?'block':'none'}" placeholder="詳細"><input type="text" class="hw-page" value="${pageVal || ''}" placeholder="P." onkeydown="handleHwPageEnter(event, this)"><button type="button" class="btn-sm" onclick="this.parentElement.remove(); triggerAutoSave();">×</button>`;
+            
+            if (!pageVal) setTimeout(() => { 
+                const select = div.querySelector('.hw-select');
+                if(select) handleHwTypeChange(select, false); 
+            }, 0);
+            return div;
+        };
+
+        window.handleHwTypeChange = (selectEl, autoFocus = true) => {
+            const row = selectEl.parentElement;
+            if(!row) return;
+            const customInput = row.querySelector('.hw-custom');
+            const pageInput = row.querySelector('.hw-page');
+            
+            if(customInput) customInput.style.display = selectEl.value === "その他" ? "block" : "none";
+            
+            if(pageInput) {
+                if (PAGE_REQUIRED_TYPES.includes(selectEl.value)) { 
+                    if (!pageInput.value.includes("P.")) pageInput.value = "P."; 
+                } else { 
+                    if (!pageInput.value) pageInput.value = ""; 
+                }
+                
+                if (autoFocus) {
+                    pageInput.focus();
+                    const len = pageInput.value.length;
+                    pageInput.setSelectionRange(len, len);
+                }
+            }
+            triggerAutoSave();
+        };
+
+        window.handleHwPageEnter = (e, el) => { 
+            if(e.key === 'Enter') { 
+                e.preventDefault(); 
+                const hwContainer = document.getElementById('daily-homework-container');
+                if(hwContainer && appState.homeworkTypes.length > 0) {
+                    const newRow = createHomeworkRow(appState.homeworkTypes[0].name, "", "");
+                    hwContainer.appendChild(newRow);
+                    attachAutoSaveListeners();
+                    triggerAutoSave();
+                    setTimeout(() => {
+                        const newSelect = newRow.querySelector('.hw-select');
+                        if (newSelect) newSelect.focus();
+                    }, 50);
+                }
+            }
+        };
+
+        const saveDailyData = (idx) => {
+            try {
+                const targetIndex = idx !== null ? idx : parseInt(Array.from(document.getElementsByName('edit-target')).find(r => r.checked)?.value || "0");
+                const targetDate = calculatedDates[targetIndex];
+                if(!targetDate) return;
+
+                const newSched = []; 
+                for(let i=0; i<6; i++) {
+                    const selectEl = document.getElementById(`daily-sub-${i}`);
+                    const inputEl = selectEl?.nextElementSibling;
+                    newSched.push({ 
+                        val: selectEl ? selectEl.value : "無し", 
+                        custom: inputEl ? inputEl.value : "" 
+                    });
+                }
+                
+                const newHw = []; 
+                document.querySelectorAll('#daily-homework-container .homework-row').forEach(row => {
+                    newHw.push({ 
+                        type: row.querySelector('select')?.value || "", 
+                        custom: row.querySelector('.hw-custom')?.value || "", 
+                        page: row.querySelector('.hw-page')?.value || "" 
+                    });
+                });
+                
+                const memoEl = document.getElementById('daily-memo');
+                const dismissalEl = document.getElementById('daily-dismissal');
+
+                appState.dailyLogs[formatDateKey(targetDate)] = { 
+                    schedule: newSched, 
+                    homework: newHw, 
+                    memo: memoEl ? memoEl.value : "", 
+                    dismissal: dismissalEl ? dismissalEl.value : "" 
+                };
+                
+                saveData(); 
+                renderMainView(); 
+                
+                const saveBtn = document.getElementById('save-daily');
+                if(saveBtn) {
+                    saveBtn.textContent = "保存しました"; 
+                    saveBtn.className = "btn-primary btn-success";
+                }
+            } catch(e) { console.error("saveDailyData Error:", e); }
+        };
+        
+        const triggerAutoSave = () => { 
+            const saveBtn = document.getElementById('save-daily');
+            if(saveBtn) {
+                saveBtn.textContent = "保存中..."; 
+                saveBtn.className = "btn-primary btn-unsaved"; 
+            }
+            clearTimeout(autoSaveTimer); 
+            autoSaveTimer = setTimeout(() => saveDailyData(lastEditedDateIndex), 1500); 
+        };
+        
+        const attachAutoSaveListeners = () => { 
+            const tab = document.getElementById('tab-daily');
+            if(!tab) return;
+            tab.querySelectorAll('input, select, textarea').forEach(el => { 
+                el.oninput = triggerAutoSave; 
+                el.onchange = triggerAutoSave; 
+            }); 
+        };
+        
+        window.toggleSubjectCustom = (el) => { 
+            if(el && el.nextElementSibling) {
+                el.nextElementSibling.style.display = el.value === "その他" ? "block" : "none"; 
+            }
+        };
+
+        document.getElementById('date-radio-group')?.addEventListener('change', () => { saveDailyData(lastEditedDateIndex); loadEditForm(); });
+        document.getElementById('save-daily')?.addEventListener('click', () => { clearTimeout(autoSaveTimer); saveDailyData(lastEditedDateIndex); });
+        document.getElementById('add-hw-btn')?.addEventListener('click', () => { 
+            const container = document.getElementById('daily-homework-container');
+            if(container && appState.homeworkTypes.length > 0) {
+                container.appendChild(createHomeworkRow(appState.homeworkTypes[0].name, "", "")); 
+                attachAutoSaveListeners(); 
+                triggerAutoSave(); 
+            }
+        });
+
+        const renderMessageTab = () => {
+            const days = ["月", "火", "水", "木", "金"];
+            const assignContainer = document.getElementById('weekly-set-assign');
+            if(assignContainer) {
+                assignContainer.innerHTML = days.map((d, i) => {
+                    const dayNum = i + 1; const currentSetId = appState.weeklySetAssign[dayNum]; const validSetId = appState.messageSets[currentSetId] ? currentSetId : "default";
+                    const options = Object.values(appState.messageSets).map(set => `<option value="${set.id}" ${set.id === validSetId ? 'selected' : ''}>${set.name}</option>`).join('');
+                    return `<div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-surface); padding:5px 10px; border-radius:var(--radius-sm); border:1px solid var(--line);"><span style="font-weight:bold; color:var(--text-secondary);">${d}曜日</span><select onchange="updateWeeklyAssign(${dayNum}, this.value)" style="width:150px; padding:2px;">${options}</select></div>`;
+                }).join('');
+            }
+            
+            const setsList = document.getElementById('message-sets-list');
+            if(setsList) {
+                setsList.innerHTML = Object.values(appState.messageSets).map(set => `<div class="set-item ${set.id === currentEditingSetId ? 'selected' : ''}" onclick="selectSet('${set.id}')"><span style="font-weight:bold;">${set.name}</span></div>`).join('');
+            }
+
+            const noSetSelected = document.getElementById('no-set-selected');
+            const setEditorArea = document.getElementById('set-editor-area');
+            if (currentEditingSetId && appState.messageSets[currentEditingSetId]) { 
+                if(noSetSelected) noSetSelected.style.display = 'none'; 
+                if(setEditorArea) setEditorArea.style.display = 'flex'; 
+                renderSetEditor(); 
+            } else { 
+                if(noSetSelected) noSetSelected.style.display = 'flex'; 
+                if(setEditorArea) setEditorArea.style.display = 'none'; 
+            }
+        };
+        
+        window.updateWeeklyAssign = (day, setId) => { appState.weeklySetAssign[day] = setId; saveData(); if (new Date().getDay() === day) { currentTickerIndex = 0; startTicker(); } showToast("割り当てを更新しました"); };
+        
+        window.selectSet = (id) => { 
+            currentEditingSetId = id; 
+            cancelSchedEdit(); 
+            renderMessageTab(); 
+        };
+
+        document.getElementById('create-set-btn')?.addEventListener('click', () => { const newId = "set_" + Date.now(); appState.messageSets[newId] = { id: newId, name: "新しいセット", loopMessages: [], scheduledMessages: [] }; selectSet(newId); saveData(); showToast("新規セットを作成しました"); });
+        window.deleteCurrentSet = () => { 
+            if (currentEditingSetId === 'default') { 
+                customAlert("デフォルトセットは削除できません"); 
+                return; 
+            } 
+            customConfirm("このセットを削除しますか？", () => { 
+                delete appState.messageSets[currentEditingSetId]; 
+                currentEditingSetId = null; 
+                saveData(); 
+                renderMessageTab(); 
+                showToast("セットを削除しました"); 
+            }); 
+        };
+        window.saveCurrentSetName = () => { const name = document.getElementById('current-set-name')?.value; if (name) { appState.messageSets[currentEditingSetId].name = name; saveData(); renderMessageTab(); showToast("セット名を保存しました"); } };
+        
+        // --- LOGIC for Scheduled Messages ---
+        const renderSetEditor = () => {
+            const set = appState.messageSets[currentEditingSetId]; 
+            if(!set) return;
+            const nameEl = document.getElementById('current-set-name');
+            if(nameEl) nameEl.value = set.name;
+            
+            const listEl = document.getElementById('sched-msg-list');
+            if(listEl) {
+                listEl.innerHTML = (set.scheduledMessages||[]).sort((a,b) => a.start.localeCompare(b.start)).map((msg, i) => {
+                    const isEditing = (i === editingSchedIndex);
+                    const editClass = isEditing ? 'editing' : '';
+                    return `
+                    <div class="scheduled-msg-item ${editClass}">
+                        <span class="time-badge">${msg.start} ~ ${msg.end}</span>
+                        <span class="color-dot" style="background:${getColorCode(msg.color)}"></span>
+                        <span style="flex-grow:1; font-size:0.9rem;">${msg.text} <small style="color:var(--accent-primary);">(${getSoundLabel(msg.sound)})</small></span>
+                        <button class="btn-edit-sm" onclick="editSchedMsg(${i})" style="margin-right:5px;">編集</button>
+                        <button class="btn-sm" onclick="removeSchedMsg(${i})">削除</button>
+                    </div>`;
+                }).join('');
+            }
+            updateTemplateDropdown();
+        };
+
+        const updateTemplateDropdown = () => {
+            const select = document.getElementById('template-select');
+            if(!select) return;
+            const templates = appState.scheduledTemplates || [];
+            select.innerHTML = '<option value="">テンプレートを選択...</option>' + 
+                templates.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
+        };
+
+        window.saveSchedTemplate = () => {
+            const start = document.getElementById('sched-start')?.value || "";
+            const end = document.getElementById('sched-end')?.value || "";
+            const text = document.getElementById('sched-text')?.value?.trim() || "";
+            const sound = document.getElementById('sched-sound')?.value || "none";
+            const color = document.getElementById('sched-color')?.value || "yellow";
+
+            if (!text) { showToast("テンプレート名として内容が使用されます。内容を入力してください。", "error"); return; }
+            
+            customPrompt("テンプレート名を入力してください:", text, (name) => {
+                if (name) {
+                    if(!appState.scheduledTemplates) appState.scheduledTemplates = [];
+                    appState.scheduledTemplates.push({ name, start, end, text, sound, color });
+                    saveData();
+                    updateTemplateDropdown();
+                    showToast("テンプレートを保存しました");
+                }
+            });
+        };
+
+        window.loadSchedTemplate = () => {
+            const selectEl = document.getElementById('template-select');
+            if(!selectEl) return;
+            const idx = selectEl.value;
+            if (idx === "") return;
+            const t = appState.scheduledTemplates[idx];
+            if (t) {
+                document.getElementById('sched-start').value = t.start;
+                document.getElementById('sched-end').value = t.end;
+                document.getElementById('sched-text').value = t.text;
+                document.getElementById('sched-sound').value = t.sound;
+                document.getElementById('sched-color').value = t.color;
+            }
+        };
+
+        window.deleteSchedTemplate = () => {
+            const selectEl = document.getElementById('template-select');
+            if(!selectEl) return;
+            const idx = selectEl.value;
+            if (idx === "") return;
+            
+            customConfirm("このテンプレートを削除しますか？", () => {
+                appState.scheduledTemplates.splice(idx, 1);
+                saveData();
+                updateTemplateDropdown();
+                showToast("テンプレートを削除しました");
+            });
+        };
+
+        window.handleSchedAction = () => {
+            if (editingSchedIndex !== null) {
+                updateSchedMsg();
+            } else {
+                addSchedMsg();
+            }
+        };
+
+        window.addSchedMsg = () => { 
+            const start = document.getElementById('sched-start')?.value; 
+            const end = document.getElementById('sched-end')?.value; 
+            const textEl = document.getElementById('sched-text');
+            const text = textEl?.value?.trim(); 
+            
+            if (start && end && text) { 
+                if(!appState.messageSets[currentEditingSetId].scheduledMessages) appState.messageSets[currentEditingSetId].scheduledMessages = [];
+                appState.messageSets[currentEditingSetId].scheduledMessages.push({ 
+                    start, end, text, 
+                    sound: document.getElementById('sched-sound')?.value || "none", 
+                    color: document.getElementById('sched-color')?.value || "yellow"
+                }); 
+                
+                if(textEl) textEl.value = ""; 
+                
+                saveData(); 
+                renderSetEditor(); 
+                showToast("予約を追加しました"); 
+            } else {
+                showToast("開始・終了時刻と内容を入力してください", "error");
+            }
+        };
+
+        window.editSchedMsg = (i) => {
+            editingSchedIndex = i;
+            const msg = appState.messageSets[currentEditingSetId].scheduledMessages[i];
+            if(!msg) return;
+            
+            const sStart = document.getElementById('sched-start');
+            const sEnd = document.getElementById('sched-end');
+            const sText = document.getElementById('sched-text');
+            const sSound = document.getElementById('sched-sound');
+            const sColor = document.getElementById('sched-color');
+
+            if(sStart) sStart.value = msg.start;
+            if(sEnd) sEnd.value = msg.end;
+            if(sText) sText.value = msg.text;
+            if(sSound) sSound.value = msg.sound;
+            if(sColor) sColor.value = msg.color;
+
+            const btnAction = document.getElementById('btn-sched-action');
+            if(btnAction) {
+                btnAction.textContent = "更新";
+                btnAction.classList.add('btn-update');
+                btnAction.classList.remove('btn-primary');
+            }
+            
+            const btnCancel = document.getElementById('btn-sched-cancel');
+            if(btnCancel) btnCancel.style.display = 'block';
+            
+            renderSetEditor();
+        };
+
+        window.updateSchedMsg = () => {
+            if (editingSchedIndex === null) return;
+            
+            const start = document.getElementById('sched-start')?.value; 
+            const end = document.getElementById('sched-end')?.value; 
+            const text = document.getElementById('sched-text')?.value?.trim();
+            
+            if (start && end && text) {
+                appState.messageSets[currentEditingSetId].scheduledMessages[editingSchedIndex] = {
+                    start, end, text,
+                    sound: document.getElementById('sched-sound')?.value || "none",
+                    color: document.getElementById('sched-color')?.value || "yellow"
+                };
+                
+                saveData();
+                cancelSchedEdit(); 
+                showToast("予約を更新しました");
+            } else {
+                showToast("開始・終了時刻と内容を入力してください", "error");
+            }
+        };
+
+        window.cancelSchedEdit = () => {
+            editingSchedIndex = null;
+            const textEl = document.getElementById('sched-text');
+            if(textEl) textEl.value = "";
+            
+            const btnAction = document.getElementById('btn-sched-action');
+            if(btnAction) {
+                btnAction.textContent = "追加";
+                btnAction.classList.remove('btn-update');
+                btnAction.classList.add('btn-primary');
+            }
+            
+            const btnCancel = document.getElementById('btn-sched-cancel');
+            if(btnCancel) btnCancel.style.display = 'none';
+            renderSetEditor();
+        };
+
+        window.removeSchedMsg = (i) => { 
+            if (editingSchedIndex === i) cancelSchedEdit(); 
+            appState.messageSets[currentEditingSetId].scheduledMessages.splice(i, 1); 
+            saveData(); 
+            renderSetEditor(); 
+        };
+        
+        const isCurrentSet = (id) => appState.weeklySetAssign[new Date().getDay()] === id;
+        const getColorCode = (k) => k === 'blue' ? 'var(--ticker-blue)' : k === 'red' ? 'var(--ticker-red)' : k === 'white' ? 'var(--ticker-white)' : 'var(--ticker-yellow)';
+        const getSoundLabel = (k) => k === 'none' ? '' : '♪';
+
+        // Master, Holiday, Export
+        let currentListType = null; 
+        window.openListEditor = (t) => { 
+            currentListType = t; 
+            const view = document.getElementById('list-editor-view');
+            if(view) view.style.display = 'flex'; 
+            renderListEditorItems(); 
+        }; 
+        
+        window.closeListEditor = () => { 
+            const view = document.getElementById('list-editor-view');
+            if(view) view.style.display = 'none'; 
+            loadEditForm(); 
+        };
+
+        const renderListEditorItems = () => { 
+            const container = document.getElementById('list-editor-items');
+            if(!container) return;
+            container.innerHTML = (currentListType === 'subjects' ? appState.subjects : appState.homeworkTypes).map((item, i) => `<div class="list-editor-row"><span style="flex-grow:1;">${currentListType === 'subjects' ? item : item.name}</span><button class="btn-sm" onclick="deleteListItem(${i})">削除</button></div>`).join(''); 
+        };
+
+        document.getElementById('add-new-item-btn')?.addEventListener('click', () => { 
+            const inputEl = document.getElementById('new-item-input');
+            const v = inputEl?.value?.trim(); 
+            if(v) { 
+                if(currentListType==='subjects') appState.subjects.push(v); 
+                else appState.homeworkTypes.push({name:v, count:0}); 
+                if(inputEl) inputEl.value=""; 
+                saveData(); 
+                renderListEditorItems(); 
+            }
+        });
+
+        window.deleteListItem = (i) => { 
+            if(currentListType==='subjects') appState.subjects.splice(i,1); 
+            else appState.homeworkTypes.splice(i,1); 
+            saveData(); 
+            renderListEditorItems(); 
+        };
+        
+        const renderMasterForm = () => { 
+            try {
+                const selectEl = document.getElementById('master-day-select');
+                if(!selectEl) return;
+                const d = selectEl.value; 
+                
+                const container = document.getElementById('master-schedule-inputs');
+                if(container) {
+                    container.innerHTML = (appState.masterSchedule[d]||Array(6).fill("無し")).map((s,i)=>`<div class="form-row"><span class="period-num">${i+1}</span><select id="master-sub-${i}" class="subject-select">${appState.subjects.map(sub=>`<option value="${sub}" ${sub===s?'selected':''}>${sub}</option>`).join('')}</select></div>`).reduce((acc,curr,i)=>{ if(i%3===0) acc.push(`<div class="sched-col">`); acc[acc.length-1]+=curr; if(i%3===2) acc[acc.length-1]+=`</div>`; return acc;},[]).join(''); 
+                }
+                const dismissalEl = document.getElementById('master-dismissal');
+                if(dismissalEl) dismissalEl.value = appState.masterDismissal[d]||""; 
+            } catch(e) { console.error("renderMasterForm Error:", e); }
+        };
+
+        document.getElementById('master-day-select')?.addEventListener('change', renderMasterForm); 
+        document.getElementById('save-master')?.addEventListener('click', ()=>{ 
+            try {
+                const selectEl = document.getElementById('master-day-select');
+                if(!selectEl) return;
+                const d = selectEl.value; 
+                appState.masterSchedule[d] = Array.from({length:6},(_,i)=> {
+                    const el = document.getElementById(`master-sub-${i}`);
+                    return el ? el.value : "無し";
+                }); 
+                const dismissalEl = document.getElementById('master-dismissal');
+                appState.masterDismissal[d] = dismissalEl ? dismissalEl.value : ""; 
+                saveData(); 
+                showToast("マスター設定を保存しました"); 
+            } catch(e) { console.error("save-master Error:", e); }
+        });
+
+        const renderHolidayList = () => { 
+            const listEl = document.getElementById('holiday-list');
+            if(!listEl) return;
+            listEl.innerHTML = appState.customHolidays.sort().map(d => `<li style="padding:10px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between;"><span>${d}</span> <button class="btn-sm" onclick="removeHoliday('${d}')">削除</button></li>`).join(''); 
+        };
+
+        window.removeHoliday = (d) => { appState.customHolidays = appState.customHolidays.filter(h => h !== d); saveData(); renderHolidayList(); renderMainView(); };
+        
+        document.getElementById('add-holiday-btn')?.addEventListener('click', () => { 
+            const sEl = document.getElementById('holiday-start');
+            const eEl = document.getElementById('holiday-end');
+            const s = sEl?.value; 
+            const e = eEl?.value; 
+            if(s) { 
+                const sParts = s.split('-');
+                const cur = new Date(sParts[0], sParts[1]-1, sParts[2]);
+                const end = e ? (() => { const eParts = e.split('-'); return new Date(eParts[0], eParts[1]-1, eParts[2]); })() : new Date(cur);
+                let safeCounter = 0; // 無限ループ防止
+                while(cur <= end && safeCounter < 365) { 
+                    const ds = formatDateKey(cur); 
+                    if(!appState.customHolidays.includes(ds)) appState.customHolidays.push(ds); 
+                    cur.setDate(cur.getDate()+1); 
+                    safeCounter++;
+                } 
+                saveData(); renderHolidayList(); renderMainView(); showToast("休日を追加しました"); 
+                if(sEl) sEl.value = "";
+                if(eEl) eEl.value = "";
+            }
+        });
+
+        document.getElementById('export-btn')?.addEventListener('click', () => { 
+            try {
+                const a = document.createElement('a'); 
+                a.href = URL.createObjectURL(new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' })); 
+                a.download = `backup_v27_${new Date().toISOString().slice(0,10)}.json`; 
+                a.click(); 
+                showToast("ファイルに書き出しました"); 
+            } catch(e) { showToast("書き出しエラー", "error"); console.error(e); }
+        });
+
+        document.getElementById('file-input')?.addEventListener('change', (e) => { 
+            if(e.target.files[0]) { 
+                const r = new FileReader(); 
+                r.onload = (ev) => { 
+                    try { 
+                        localStorage.setItem('classDashboardPro_v24', JSON.stringify(JSON.parse(ev.target.result))); 
+                        location.reload(); 
+                    } catch(err) { 
+                        customAlert('読み込みエラー。ファイルが破損している可能性があります。'); 
+                        console.error(err);
+                    }
+                }; 
+                r.readAsText(e.target.files[0]); 
+            }
+        });
+
+        const modal = document.getElementById('modal-overlay');
+        document.getElementById('settings-btn')?.addEventListener('click', () => { 
+            if(modal) {
+                try {
+                    loadEditForm(); 
+                    renderMasterForm(); 
+                    renderHolidayList(); 
+                    renderMessageTab(); 
+                    
+                    // ランキング設定の読み込み
+                    const rankingStartEl = document.getElementById('ranking-start-time');
+                    const rankingStudentsEl = document.getElementById('ranking-students-input');
+                    if(rankingStartEl) rankingStartEl.value = appState.rankingSettings.startTime;
+                    if(rankingStudentsEl) rankingStudentsEl.value = (appState.rankingSettings.students || []).join('\n');
+
+                    const formatRadios = document.getElementsByName('ranking-time-format');
+                    formatRadios.forEach(radio => {
+                        radio.checked = (radio.value === appState.rankingSettings.timeFormat);
+                    });
+
+                    modal.style.display = 'block'; 
+                    if (audioCtx.state === 'suspended') audioCtx.resume(); 
+                } catch(e) { console.error("Modal open error:", e); }
+            }
+        });
+        document.getElementById('close-modal')?.addEventListener('click', () => { if(modal) modal.style.display = 'none'; });
+        
+        document.querySelectorAll('.tab-btn').forEach(btn => { 
+            btn.addEventListener('click', () => { 
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active')); 
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active')); 
+                btn.classList.add('active'); 
+                const content = document.getElementById(btn.dataset.tab);
+                if(content) content.classList.add('active'); 
+            }); 
+        });
+
+        let currentDayKey = formatDateKey(new Date());
+
+        // ⚠️ 堅牢化: 各初期化プロセスを独立させ、一つがコケても他が動くように
+        window.onload = () => { 
+            try { loadData(); } catch(e) { console.error("loadData error:", e); }
+            try { renderMainView(); } catch(e) { console.error("renderMainView error:", e); }
+            try { updateClock(); } catch(e) { console.error("updateClock error:", e); }
+            try { startTicker(); } catch(e) { console.error("startTicker error:", e); }
+            
+            setInterval(() => {
+                try { 
+                    updateClock(); 
+                    // ⚠️ 堅牢化: 入力中のデータロストを防ぐため、全画面再描画は日付変更時のみ実施する
+                    const newDayKey = formatDateKey(new Date());
+                    if (newDayKey !== currentDayKey) {
+                        currentDayKey = newDayKey;
+                        renderMainView();
+                    }
+                } catch(e) { console.error("Interval clock error:", e); }
+            }, 1000); 
+        };
+    </script>
+</body>
+</html>
